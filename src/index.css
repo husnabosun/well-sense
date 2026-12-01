@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { @apply bg-bg font-sans text-ink antialiased; margin: 0; }
+button, a { -webkit-tap-highlight-color: transparent; }
+.card { @apply bg-white border border-line rounded-card shadow-card; }
+:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+.btn { @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border border-line bg-white text-sm font-medium cursor-pointer hover:bg-gray-50; }
+.btn-dark { @apply bg-ink text-white border-ink hover:bg-black; }
+.btn-red { @apply bg-danger text-white border-danger hover:bg-red-600; }
+.chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+input[type=range] { accent-color: #2563EB; }
