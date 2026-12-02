@@ -1,16 +1,8 @@
 // Digital twin model: pure functions shared by the cross-section and the chart.
-// All parameters are literature-based assumptions, not fitted to real data.
+// All parameters are mock / literature-based assumptions and live in src/config/constants.ts.
+import { CB, CG, F0, FEQ, HORIZON, Q_MAX, Q_MIN, SAFETY_FRACTION, TAU, TWIN_SLOW_RATE, TWIN_SPIKE } from '../config/constants';
 
-export const CB = 0.3; // boron in clean water, mg/l
-export const CG = 75; // boron in geothermal water, mg/l
-export const F0 = 0.005; // initial mixing fraction
-export const TAU = 20; // hours
-export const IRRIGATION_LIMIT = 1; // mg/l
-export const EU_LIMIT = 1.5; // mg/l
-export const SAFETY_LIMIT = 0.95; // mg/l, used for recommended max flow
-export const HORIZON = 48; // hours
-export const Q_MIN = 20;
-export const Q_MAX = 70;
+export { CB, CG, F0, TAU, HORIZON, Q_MIN, Q_MAX };
 
 export type TwinEvent = 'none' | 'spike' | 'slow' | 'salt' | 'fault';
 
@@ -31,15 +23,15 @@ export const EVENT_INTERPRETATIONS: Record<TwinEvent, string> = {
 
 /** Equilibrium mixing fraction for a pumping rate Q (m³/h). */
 export function feq(q: number): number {
-  return 0.0015 + 0.0015 * Math.pow(Math.max(0, q - 25), 0.73);
+  return FEQ.base + FEQ.slope * Math.pow(Math.max(0, q - FEQ.q0), FEQ.exp);
 }
 
 /** Mixing fraction at flow Q and time t (hours). */
 export function mixing(q: number, t: number, event: TwinEvent = 'none'): number {
   const eq = feq(q);
   let f = eq + (F0 - eq) * Math.exp(-t / TAU);
-  if (event === 'spike' && t >= 6) f += 0.006 * Math.exp(-(t - 6) / 10);
-  if (event === 'slow') f += 0.00012 * t;
+  if (event === 'spike' && t >= TWIN_SPIKE.at) f += TWIN_SPIKE.size * Math.exp(-(t - TWIN_SPIKE.at) / TWIN_SPIKE.tau);
+  if (event === 'slow') f += TWIN_SLOW_RATE * t;
   return f;
 }
 
@@ -47,21 +39,22 @@ export function boron(q: number, t: number, event: TwinEvent = 'none'): number {
   return CB + (CG - CB) * mixing(q, t, event);
 }
 
-/** First time (0.5 h steps) where boron reaches the limit, or null. */
-export function timeToExceed(q: number, event: TwinEvent = 'none', limit = IRRIGATION_LIMIT): number | null {
+/** First hour (0.5 h steps, for a smooth marker) where boron reaches the limit, or null within 48 h. */
+export function timeToExceed(q: number, event: TwinEvent, limit: number): number | null {
   for (let t = 0; t <= HORIZON; t += 0.5) {
     if (boron(q, t, event) >= limit) return t;
   }
   return null;
 }
 
-/** Largest integer Q whose boron stays below 0.95 mg/l for all 48 h. */
-export function recommendedMaxFlow(event: TwinEvent = 'none'): number {
+/** Largest integer Q whose boron stays below SAFETY_FRACTION × limit at every hour t = 0..48. */
+export function recommendedMaxFlow(event: TwinEvent, limit: number): number {
+  const safety = limit * SAFETY_FRACTION;
   let best = Q_MIN - 1;
   for (let q = Q_MIN; q <= Q_MAX; q++) {
     let ok = true;
-    for (let t = 0; t <= HORIZON; t += 0.5) {
-      if (boron(q, t, event) >= SAFETY_LIMIT) { ok = false; break; }
+    for (let t = 0; t <= HORIZON; t += 1) {
+      if (boron(q, t, event) >= safety) { ok = false; break; }
     }
     if (ok) best = q;
   }
@@ -81,3 +74,5 @@ export function forecastSeries(q: number, event: TwinEvent = 'none', step = 1) {
 
 export const trFmt = (v: number, digits = 2) =>
   v.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** Limits like 2,4 / 0,75 / 3. */
+export const fmtLimit = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 2 });

@@ -3,3 +3,13 @@ dist/
 .env
 .env.*
 
+.venv/
+
+.env.local
+!.env.example
+
+# --- added by git-ship ---
+__pycache__/
+*.pem
+*.key
+.DS_Store

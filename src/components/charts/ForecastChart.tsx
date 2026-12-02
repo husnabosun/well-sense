@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from 'recharts';
-import { boron, forecastSeries, timeToExceed, trFmt, IRRIGATION_LIMIT, type TwinEvent } from '../../lib/twin';
+import { boron, fmtLimit, forecastSeries, timeToExceed, trFmt, type TwinEvent } from '../../lib/twin';
 
 function Tip({ active, payload }: TooltipProps<number, string>) {
   if (!active || !payload?.length) return null;
@@ -13,12 +13,12 @@ function Tip({ active, payload }: TooltipProps<number, string>) {
   );
 }
 
-interface Props { q: number; t: number; event: TwinEvent }
+interface Props { q: number; t: number; event: TwinEvent; limit: number; limitLabel: string }
 
-export default function ForecastChart({ q, t, event }: Props) {
+export default function ForecastChart({ q, t, event, limit, limitLabel }: Props) {
   const data = useMemo(() => forecastSeries(q, event, 1), [q, event]);
-  const exceed = timeToExceed(q, event);
-  const maxB = Math.max(1.6, ...data.map((d) => d.boron));
+  const exceed = timeToExceed(q, event, limit);
+  const maxB = Math.max(limit * 1.3, ...data.map((d) => d.boron));
   return (
     <div className="h-[300px] w-full" role="img"
       aria-label={`Önümüzdeki 48 saat için tahmini bor. Seçili zaman +${t} saatte ${trFmt(boron(q, t, event))} mg/l.`}>
@@ -30,11 +30,11 @@ export default function ForecastChart({ q, t, event }: Props) {
           <YAxis domain={[0, Math.ceil(maxB * 2) / 2]} tick={{ fontSize: 11, fill: '#6B7280' }} tickLine={false} axisLine={false}
             tickFormatter={(v: number) => trFmt(v, 1)} />
           <Tooltip content={<Tip />} cursor={false} />
-          <ReferenceLine y={IRRIGATION_LIMIT} stroke="#E5484D" strokeDasharray="5 4"
-            label={{ value: 'Sulama sınırı 1 mg/l', position: 'insideBottomRight', fill: '#E5484D', fontSize: 11 }} />
+          <ReferenceLine y={limit} stroke="#E5484D" strokeDasharray="5 4"
+            label={{ value: `Sınır ${fmtLimit(limit)} mg/l · ${limitLabel}`, position: 'insideBottomRight', fill: '#E5484D', fontSize: 11 }} />
           <ReferenceLine x={t} stroke="#9CA3AF" strokeWidth={1.5} />
           <Line type="monotone" dataKey="boron" stroke="#2563EB" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
-          {exceed !== null && <ReferenceDot x={exceed} y={IRRIGATION_LIMIT} r={5} fill="#E5484D" stroke="#fff" strokeWidth={1.5} />}
+          {exceed !== null && <ReferenceDot x={exceed} y={limit} r={5} fill="#E5484D" stroke="#fff" strokeWidth={1.5} />}
           <ReferenceDot x={t} y={boron(q, t, event)} r={5} fill="#2563EB" stroke="#fff" strokeWidth={1.5} />
         </LineChart>
       </ResponsiveContainer>

@@ -1,0 +1,13 @@
+{
+  "method": "kuyu_bazli",
+  "formula": "B = B_lab * (EC/EC_lab)^k",
+  "k": 2.51,
+  "n_wells": 14,
+  "dry_period": {
+    "mae": 0.355,
+    "baseline_mae": 0.682,
+    "recall": 1.0,
+    "false_alarm": 0.111
+  },
+  "source": "Tonkul vd. 2021, Environmental Earth Sciences 80:261 (Alaşehir)"
+}

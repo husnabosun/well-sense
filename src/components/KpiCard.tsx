@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { ArrowUpRight, ArrowRight } from 'lucide-react';
 
@@ -6,7 +7,7 @@ const tones = {
   orange: 'bg-[#FFF1DF] text-[#F59E0B]', green: 'bg-[#E7F6EC] text-[#16A34A]',
 };
 
-interface Props { icon: LucideIcon; tone: keyof typeof tones; value: string; unit?: string; label: string; delta: string; up?: boolean; flat?: boolean }
+interface Props { icon: LucideIcon; tone: keyof typeof tones; value: string; unit?: string; label: ReactNode; delta: string; up?: boolean; flat?: boolean }
 
 export default function KpiCard({ icon: Icon, tone, value, unit, label, delta, up, flat }: Props) {
   const Arrow = flat ? ArrowRight : ArrowUpRight;

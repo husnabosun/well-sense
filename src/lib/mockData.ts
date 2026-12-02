@@ -1,57 +1,51 @@
 // All data in this file is synthetic. Series are generated deterministically (no Math.random).
+// The numbers themselves live in src/config/constants.ts.
+import { CAL_EXPONENT, NOW_HOUR as NOW_H, WELL_SEEDS, type Calibration } from '../config/constants';
+import { GEO_END } from '../config/alasehir';
 
-export type WellStatus = 'guvenli' | 'izlenmeli' | 'riskli' | 'bakimda';
+/** Mixing % shown for a boron value: share of the KLM-2 end-member that would carry that much boron. */
+export const mixingOf = (boron: number) => (100 * boron) / GEO_END.boron;
+
+/** Virtual boron sensor: lab value of the last sample, scaled by how much conductivity moved since then. */
+export const estimateBoron = (cal: Calibration, ec: number): number => cal.boronLab * Math.pow(ec / cal.ecLab, CAL_EXPONENT);
+
+export type WellStatus = 'guvenli' | 'izlenmeli' | 'riskli' | 'bakimda' | 'durduruldu';
 export const STATUS_LABEL: Record<WellStatus, string> = {
-  guvenli: 'Güvenli', izlenmeli: 'İzlenmeli', riskli: 'Riskli', bakimda: 'Bakımda',
+  guvenli: 'Normal', izlenmeli: 'Uyarı', riskli: 'Kritik', bakimda: 'Bakımda', durduruldu: 'Durduruldu',
 };
 export const STATUS_STYLE: Record<WellStatus, string> = {
   guvenli: 'bg-[#E7F6EC] text-[#15803D]',
   izlenmeli: 'bg-[#FFF1DF] text-[#9A5B00]',
   riskli: 'bg-[#FDECEC] text-[#C62828]',
   bakimda: 'bg-gray-100 text-gray-600',
+  durduruldu: 'bg-gray-200 text-gray-700',
 };
 
 export interface Well {
   id: number; name: string; status: WellStatus;
   boron: number | null; mixing: number | null; // mg/l, %
-  conductivity: number | null; temperature: number | null; flow: number | null;
+  conductivity: number | null; temperature: number | null; flow: number | null; level: number | null; // µS/cm, °C, m³/sa, m
   color: string;
+  capacity: number; // max flow, m³/sa
+  pumpConnected: boolean; // smart pump controller (Modbus) vs. manual valve
+  realId: string; // real Alaşehir well the values are adapted from
+  calibration: Calibration;
 }
 
-export const WELLS: Well[] = [
-  { id: 1, name: 'Kuyu 1', status: 'guvenli', boron: 0.4, mixing: 0.5, conductivity: 860, temperature: 19.2, flow: 38, color: '#2563EB' },
-  { id: 2, name: 'Kuyu 2', status: 'izlenmeli', boron: 0.8, mixing: 1.0, conductivity: 1010, temperature: 21.0, flow: 42, color: '#F59E0B' },
-  { id: 3, name: 'Kuyu 3', status: 'riskli', boron: 1.3, mixing: 1.6, conductivity: 1180, temperature: 23.8, flow: 45, color: '#E5484D' },
-  { id: 4, name: 'Kuyu 4', status: 'bakimda', boron: null, mixing: null, conductivity: null, temperature: null, flow: null, color: '#9CA3AF' },
-];
+export const WELLS: Well[] = WELL_SEEDS.map((w) => ({
+  id: w.id, name: w.name, status: 'guvenli', boron: estimateBoron(w.calibration, w.conductivity), mixing: mixingOf(estimateBoron(w.calibration, w.conductivity)), realId: w.realId,
+  conductivity: w.conductivity, temperature: w.temperature, flow: w.flow, level: w.level, color: w.color, capacity: w.capacity,
+  pumpConnected: w.pumpConnected, calibration: w.calibration,
+}));
 
-export const NOW_HOUR = 14; // pretend "now" is 14:00
+export const NOW_HOUR = NOW_H; // pretend "now" is 14:00
 
 export type Severity = 'YÜKSEK' | 'ORTA' | 'BİLGİ';
-export interface Alert {
-  id: string; severity: Severity; wellId: number; title: string; age: string; owner: string;
-  reason?: string; advice?: string;
-}
-export const ALERTS: Alert[] = [
-  { id: 'UYR-0142', severity: 'YÜKSEK', wellId: 3, title: 'bor sınırı aşılmış olabilir', age: '6 sa', owner: 'Vardiya operatörü',
-    reason: 'İletkenlik ve sıcaklık son 6 saatte birlikte yükseldi. Bu, jeotermal su karışmasına işaret ediyor.',
-    advice: "Kuyu 3'ü durdur, Kuyu 1'den çek. Bugün numune al." },
-  { id: 'UYR-0141', severity: 'ORTA', wellId: 2, title: 'iletkenlikte yavaş artış', age: '1 gün', owner: 'İzlemede' },
-  { id: 'UYR-0140', severity: 'BİLGİ', wellId: 4, title: 'planlı bakım', age: '2 gün', owner: 'Bakım ekibi' },
-];
 export const SEVERITY_STYLE: Record<Severity, string> = {
   'YÜKSEK': 'bg-[#FDECEC] text-[#C62828]',
   ORTA: 'bg-[#FFF1DF] text-[#9A5B00]',
   'BİLGİ': 'bg-gray-100 text-gray-600',
 };
-
-export const ACTIVITY = [
-  { icon: 'alert', tone: 'red', title: 'Kuyu 3 uyarısı açıldı', when: '6 saat önce' },
-  { icon: 'check', tone: 'green', title: 'Model yeniden ayarlandı', when: 'Dün 18:20' },
-  { icon: 'drop', tone: 'orange', title: 'Kuyu 2 izlemeye alındı', when: 'Dün 09:10' },
-  { icon: 'flask', tone: 'blue', title: 'Lab sonucu · Kuyu 1', when: '9 gün önce' },
-  { icon: 'pause', tone: 'gray', title: 'Kuyu 4 bakıma alındı', when: '2 gün önce' },
-] as const;
 
 export const TEAM = [
   { initials: 'OP', name: '[Operatör adı]', role: 'Vardiya operatörü', tone: 'blue' },
@@ -62,7 +56,6 @@ export const TEAM = [
 export interface SeriesPoint { h: number; label: string; boron: number; lo: number; hi: number; lab?: number }
 
 const wave = (h: number, phase: number) => Math.sin(h / 5 + phase) * 0.6 + Math.sin(h / 2.3 + phase * 2) * 0.4;
-const logistic = (x: number) => 1 / (1 + Math.exp(-x));
 
 /** Hours since start of series -> label "HH:00" given that the last point is NOW_HOUR. */
 export function hourLabel(hoursAgo: number): string {
@@ -71,12 +64,9 @@ export function hourLabel(hoursAgo: number): string {
 }
 
 function boronAt(wellId: number, hoursAgo: number): number {
-  switch (wellId) {
-    case 1: return 0.4 + 0.02 * wave(hoursAgo, 1);
-    case 2: return 0.62 + (0.18 * logistic((-hoursAgo + 40) / 18)) + 0.02 * wave(hoursAgo, 2) - 0.05;
-    case 3: return 0.5 + 0.03 * wave(hoursAgo, 3) + 0.8 * logistic((-hoursAgo + 6) / 1.2) ;
-    default: return 0;
-  }
+  // Baseline = the real value; small deterministic wobble so the history looks like a live signal.
+  const base = WELLS.find((w) => w.id === wellId)?.boron ?? 0;
+  return base * (1 + 0.025 * wave(hoursAgo, wellId));
 }
 
 /** Series from `hours` ago up to now, hourly. */
@@ -92,12 +82,8 @@ export function wellSeries(wellId: number, hours: number): SeriesPoint[] {
   return out;
 }
 
-export const LAB_SAMPLES: Record<number, { hoursAgo: number; date: string; lab: number; model: number }[]> = {
-  3: [
-    { hoursAgo: 72 - 16, date: '23 Kas', lab: 0.42, model: 0.45 },
-    { hoursAgo: 72 - 48, date: '9 Kas', lab: 0.47, model: 0.44 },
-  ],
-};
+/** Lab dots on the 72 h chart: the real samples are from 2017, so none falls inside the window. */
+export const LAB_SAMPLES: Record<number, { hoursAgo: number; date: string; lab: number; model: number }[]> = {};
 
 export function wellSeriesWithLab(wellId: number): SeriesPoint[] {
   const s = wellSeries(wellId, 72);
@@ -109,8 +95,3 @@ export function wellSeriesWithLab(wellId: number): SeriesPoint[] {
   return s;
 }
 
-export interface OverviewPoint { label: string; k1: number; k2: number; k3: number }
-export function overviewSeries(): OverviewPoint[] {
-  const s1 = wellSeries(1, 24), s2 = wellSeries(2, 24), s3 = wellSeries(3, 24);
-  return s1.map((p, i) => ({ label: p.label, k1: p.boron, k2: s2[i].boron, k3: s3[i].boron }));
-}

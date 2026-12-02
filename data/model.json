@@ -1,0 +1,11 @@
+{
+  "trained": true,
+  "target": "log10_boron",
+  "intercept": -4.02336,
+  "coef": {
+    "log10_ec": 1.24983,
+    "temp_c": 0.00651
+  },
+  "residual_std": 0.5004,
+  "source": "USGS – Water and gas chemistry data from wells and hot springs in the Western USA, 1930–2006"
+}

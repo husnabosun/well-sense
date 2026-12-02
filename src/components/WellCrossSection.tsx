@@ -132,8 +132,8 @@ export default function WellCrossSection({ q, t, event }: Props) {
           <rect x={X0} y={Y_WT} width={X1 - X0} height={Y_CLAY_TOP - Y_WT - 4} fill="url(#xs-wave)" />
           <path d={closeDown(TOP_RES)} fill="url(#xs-res)" />
           {/* dewatered cone */}
-          <motion.path d={`${wt} Z`} animate={{ d: `${wt} Z` }} transition={tw} fill="url(#xs-unsat)" />
-          <motion.path d={`${wt} Z`} animate={{ d: `${wt} Z` }} transition={tw} fill="url(#xs-dots)" />
+          <motion.path d={`${wt} Z`} initial={false} animate={{ d: `${wt} Z` }} transition={tw} fill="url(#xs-unsat)" />
+          <motion.path d={`${wt} Z`} initial={false} animate={{ d: `${wt} Z` }} transition={tw} fill="url(#xs-dots)" />
 
           {/* Geothermal upconing plume (surges when a spike event is added) */}
           <motion.g
@@ -143,7 +143,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
             transition={{ type: 'spring', stiffness: 110, damping: 7 }}
             style={{ transformOrigin: `${CX + 44}px ${PLUME_BASE_Y}px` }}
           >
-            <motion.path d={plumePath(m)} animate={{ d: plumePath(m) }} transition={tw} fill="url(#xs-plume)" filter="url(#xs-blur)" />
+            <motion.path d={plumePath(m)} initial={false} animate={{ d: plumePath(m) }} transition={tw} fill="url(#xs-plume)" filter="url(#xs-blur)" />
             {particles.slice(0, nParticles).map((p, i) => {
               const x = CX + 44 + p.ox * 0.9 - (PLUME_BASE_Y - top) * 0.12;
               const y0 = PLUME_BASE_Y - p.oy, y1 = top + 8 + p.oy * 0.3;
@@ -151,7 +151,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
                 <circle key={i} cx={x} cy={(y0 + y1) / 2} r={p.r} fill="#FFF3D6" opacity=".75" />
               ) : (
                 <motion.circle key={i} cx={x} r={p.r} fill="#FFF3D6"
-                  animate={{ cy: [y0, y1], opacity: [0, 0.9, 0] }}
+                  initial={{ cy: y0, opacity: 0 }} animate={{ cy: [y0, y1], opacity: [0, 0.9, 0] }}
                   transition={{ duration: speed * p.dur, repeat: Infinity, ease: 'linear', delay: p.delay }} />
               );
             })}
@@ -163,7 +163,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
         </g>
 
         {/* Water table line */}
-        <motion.path d={wt} animate={{ d: wt }} transition={tw} fill="none" stroke="#2B6CB0" strokeWidth="2" clipPath="url(#xs-clip)" />
+        <motion.path d={wt} initial={false} animate={{ d: wt }} transition={tw} fill="none" stroke="#2B6CB0" strokeWidth="2" clipPath="url(#xs-clip)" />
 
         {/* Ground line + frame */}
         <path d={`M${X0} ${Y_SURFACE} H${X1}`} stroke="#6E5F45" strokeWidth="2.5" />
@@ -175,7 +175,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
         <motion.rect x={CX - 5} y={waterY} width="10" height={Y_SCREEN_BOTTOM - waterY} fill={color} initial={false} animate={{ attrY: waterY, height: Y_SCREEN_BOTTOM - waterY, fill: color }} transition={tw} opacity=".9" />
         <rect x={CX - 5} y={Y_SURFACE - 2} width="10" height={Y_SCREEN_BOTTOM - Y_SURFACE + 2} fill="url(#xs-bore)" />
         {/* riser pipe with pumping flow */}
-        <motion.path d={`M${CX} ${Y_SCREEN_BOTTOM - 8} V${Y_SURFACE}`} stroke={color} animate={{ stroke: color }} transition={tw} strokeWidth="3.5" fill="none" />
+        <motion.path d={`M${CX} ${Y_SCREEN_BOTTOM - 8} V${Y_SURFACE}`} stroke={color} initial={false} animate={{ stroke: color }} transition={tw} strokeWidth="3.5" fill="none" />
         {reduce ? (
           <path d={`M${CX} ${Y_SCREEN_BOTTOM - 8} V${Y_SURFACE}`} stroke="#fff" strokeOpacity=".8" strokeWidth="1.6" strokeDasharray="3 7" fill="none" />
         ) : (
@@ -208,7 +208,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
           <>
             {!reduce && (
               <motion.circle cx={CX} cy={Y_SURFACE - 44.5} fill="none" stroke="#16A34A" strokeWidth="1.2"
-                animate={{ r: [3.5, 9], opacity: [0.7, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }} />
+                initial={{ r: 3.5, opacity: 0.7 }} animate={{ r: [3.5, 9], opacity: [0.7, 0] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }} />
             )}
             <circle cx={CX} cy={Y_SURFACE - 44.5} r="3.5" fill="#16A34A" />
           </>
