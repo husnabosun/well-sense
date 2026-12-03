@@ -12,7 +12,7 @@ export interface Mode { kind: ModeKind; option: string }
 export interface ActiveEvent { id: string; type: EventType; wellId: number; startMs: number; detectedMs?: number }
 export type Band = 'normal' | 'warn' | 'crit';
 /** A well as the operator sees it right now: base values + running events, status derived from the active limit. */
-export interface LiveWell extends Well { source: Source; band: Band; pump: number; sensorFault: boolean; ecRisePct: number; tempRise: number; boronLo: number; boronHi: number }
+export interface LiveWell extends Well { source: Source; band: Band; pump: number; sensorFault: boolean; suspended: boolean; ecRisePct: number; tempRise: number; boronLo: number; boronHi: number }
 
 export const defaultMode = (): Mode => ({ ...DEFAULT_MODE });
 export function limitOf(mode: Mode): number {
@@ -45,7 +45,7 @@ export function liveWells(base: Well[], events: ActiveEvent[], mode: Mode, now: 
   return base.map((w) => {
     const mine = events.filter((e) => e.wellId === w.id);
     const run = w.status !== 'bakimda' && w.status !== 'durduruldu';
-    if (w.boron == null || w.conductivity == null || w.temperature == null) return { ...w, source: 'natural', band: 'normal', pump: 0, sensorFault: false, ecRisePct: 0, tempRise: 0, boronLo: 0, boronHi: 0 };
+    if (w.boron == null || w.conductivity == null || w.temperature == null) return { ...w, source: 'natural', band: 'normal', pump: 0, sensorFault: false, suspended: false, ecRisePct: 0, tempRise: 0, boronLo: 0, boronHi: 0 };
     const ec0 = w.conductivity, t0 = w.temperature;
     let f = 0, ecOther = 0, level = 0, fault = false; // f = share of the KLM-2 geothermal end-member
     for (const e of mine) {
@@ -68,7 +68,7 @@ export function liveWells(base: Well[], events: ActiveEvent[], mode: Mode, now: 
     const band = bandOf(b, limit);
     const status = !run ? w.status : fault ? 'izlenmeli' : BAND_STATUS[band];
     return {
-      ...w, status, source, band, sensorFault: fault,
+      ...w, status, source, band, sensorFault: fault, suspended: fault,
       boron: b, mixing: mixingOf(b),
       conductivity: ec0 + ecAll, temperature: t0 + temp, level: (w.level ?? 0) + level,
       pump: run && w.flow ? Math.round((w.flow / w.capacity) * 100) : 0,

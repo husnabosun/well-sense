@@ -67,3 +67,30 @@ export function summarySentence(i: Impact, period: Period): string {
 }
 
 export const enoughData = (i: Impact) => i.decided > 0 || i.labN > 0 || i.leadN > 0 || i.pending > 0;
+
+// ---------- mock past operations, shown on "Etki özeti" on top of what happens in the demo ----------
+// Lab samples are NOT mocked: the accuracy figures always come from real samples in the store.
+const PAST: { daysAgo: number; kind: 'prevented' | 'applied' | 'rejected'; leadH?: number }[] = [
+  { daysAgo: 2, kind: 'prevented', leadH: 1.4 }, { daysAgo: 4, kind: 'applied' }, { daysAgo: 6, kind: 'rejected' },
+  { daysAgo: 11, kind: 'prevented', leadH: 2.1 }, { daysAgo: 16, kind: 'applied' }, { daysAgo: 23, kind: 'prevented', leadH: 1.7 },
+  { daysAgo: 27, kind: 'applied' }, { daysAgo: 41, kind: 'prevented', leadH: 0.9 }, { daysAgo: 55, kind: 'rejected' },
+  { daysAgo: 68, kind: 'prevented', leadH: 2.6 }, { daysAgo: 80, kind: 'applied' },
+];
+const PAST_COMPLIANCE: Record<Period, number> = { '7': 98.6, '30': 99.1, all: 99.4 };
+
+export function withPast(i: Impact, period: Period): Impact {
+  const rows = PAST.filter((r) => period === 'all' || r.daysAgo <= Number(period));
+  const leads = rows.flatMap((r) => (r.leadH == null ? [] : [r.leadH]));
+  const leadN = i.leadN + leads.length;
+  const rejected = rows.filter((r) => r.kind === 'rejected').length;
+  return {
+    ...i,
+    prevented: i.prevented + rows.filter((r) => r.kind === 'prevented').length,
+    leadH: leadN ? ((i.leadH ?? 0) * i.leadN + leads.reduce((a, b) => a + b, 0)) / leadN : null,
+    leadN,
+    compliance: PAST_COMPLIANCE[period],
+    applied: i.applied + rows.length - rejected,
+    rejected: i.rejected + rejected,
+    decided: i.decided + rows.length,
+  };
+}

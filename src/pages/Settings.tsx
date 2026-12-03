@@ -7,7 +7,7 @@ export default function Settings() {
   const { state, reset } = useStore();
   return (
     <>
-      <Header title="Ayarlar" subtitle="Etkin bor sınırını görür ve demoyu başlangıç durumuna döndürebilirsiniz." />
+      <Header title="Ayarlar" />
       <div className="grid items-start gap-5 p-4 sm:p-7 lg:grid-cols-2">
         <section className="card p-5">
           <h2 className="text-lg font-bold">Etkin sınır</h2>

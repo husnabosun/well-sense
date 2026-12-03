@@ -2,7 +2,7 @@
 // Persisted in localStorage. The reducer is pure and exported for tests.
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { CAL_EXPONENT, EVENT_PROFILES, FIELD_TEAM, MODES, OPERATOR, PUMP_REPLY_MS, SNOOZE_MS, STORAGE_KEY, SYSTEM_ACTOR, TICK_MS, VERIFY_SIM_MS, WELL_SEEDS, type EventType } from '../config/constants';
-import { WELLS, type Severity, type Well } from './mockData';
+import { estimateBoron, mixingOf, syncSeriesBase, WELLS, type Severity, type Well } from './mockData';
 import {
   applyPlan, netState, networkBoron, recommend, runningCount, totalFlow,
   type ActionKey, type ActionOption, type Ctx, type Recommendation, type Source,
@@ -91,6 +91,16 @@ function seedHistory(now: number): { alerts: AlertItem[]; ledger: LedgerEntry[];
       decision: { id: 'K-H2', kind: 'red', label: 'Reddedildi', at: 'Dün 16:40', atMs: now - 6 * HOUR, by: OPERATOR, reason: 'Yanlış alarm', snapshot: rejSnap },
     },
   ];
+  const past = (id: string, k: string, wellId: number, source: Source, title: string, kind: DecisionKind, action: ActionKey, label: string, hoursAgo: number, reason?: string): AlertItem => ({
+    id, severity: 'ORTA', wellId, title, source, startedHoursAgo: hoursAgo + 2, owner: OPERATOR, status: kind === 'red' ? 'reddedildi' : 'uygulandi',
+    decision: { id: k, kind, action, label, reason, at: `${Math.max(1, Math.round(hoursAgo / 24))} gün önce`, atMs: now - hoursAgo * HOUR, by: OPERATOR, snapshot: recommend({ wellId, source, startedHoursAgo: hoursAgo + 2 }, seedWells, ctx) },
+  });
+  alerts.push(
+    past('UYR-0137', 'K-H3', 3, 'geothermal', 'jeotermal karışım belirtisi', 'onay', 'numune', 'Numune al: Kuyu 3', 5 * 24),
+    past('UYR-0136', 'K-H4', 2, 'geothermal', 'tahmini bor sınıra yaklaşıyor', 'onay', 'izle', 'İzle: Kuyu 2', 5),
+    past('UYR-0135', 'K-H5', 4, 'salinity', 'tuzlanma şüphesi (bor alarmı değil)', 'onay', 'numune', 'Numune al: Kuyu 4', 3 * 24),
+    past('UYR-0134', 'K-H6', 4, 'sensor_fault', 'iletkenlik sensörü şüpheli', 'red', 'sensor', 'Sensörü kontrol et: Kuyu 4', 8 * 24, 'Saha durumu farklı'),
+  );
   const R = (id: string, hoursAgo: number, type: LedgerType, wellId: number | undefined, text: string, who: string, alertId?: string): LedgerEntry =>
     ({ id, atMs: now - hoursAgo * HOUR, type, wellId, text, who, alertId, snap: null });
   const ledger: LedgerEntry[] = [
@@ -100,9 +110,10 @@ function seedHistory(now: number): { alerts: AlertItem[]; ledger: LedgerEntry[];
     R('S-04', 22, 'Pompa komutu', 2, 'Modbus komutu gönderildi: K2 → %0 (sanal)', OPERATOR, 'UYR-0139'),
     R('S-05', 22, 'Karar', 2, `Operatör onayladı: ${stopSnap.primary.label}`, OPERATOR, 'UYR-0139'),
     R('S-06', 80, 'Uyarı', 2, 'Jeotermal karışım şüphesi — tahmini bor 2,60 mg/l (sınır 2,4)', SYSTEM_ACTOR, 'UYR-0139'),
-    R('S-07', 5 * 24, 'Karar', 3, 'Operatör onayladı: Karıştır: K1 %60 + K3 %40', OPERATOR, 'UYR-0137'),
-    R('S-08', 6 * 24, 'Karar', 2, 'Ertelendi (1 saat): İzle: Kuyu 2', OPERATOR, 'UYR-0136'),
-    R('S-09', 8 * 24, 'Karar', 1, 'Reddedildi (Saha durumu farklı): Sensörü kontrol et: Kuyu 1', OPERATOR, 'UYR-0134'),
+    R('S-07', 5 * 24, 'Karar', 3, 'Operatör onayladı: Numune al: Kuyu 3', OPERATOR, 'UYR-0137'),
+    R('S-08', 5, 'Karar', 2, 'Operatör onayladı: İzle: Kuyu 2', OPERATOR, 'UYR-0136'),
+    R('S-11', 3 * 24, 'Karar', 4, 'Operatör onayladı: Numune al: Kuyu 4', OPERATOR, 'UYR-0135'),
+    R('S-09', 8 * 24, 'Karar', 4, 'Reddedildi (Saha durumu farklı): Sensörü kontrol et: Kuyu 4', OPERATOR, 'UYR-0134'),
     R('S-10', 12 * 24, 'Karar', 2, 'Operatör onayladı: Numune al: Kuyu 2', OPERATOR, 'UYR-0131'),
   ];
   // Each well's real samples (yağışlı May 2017, kurak Sep 2017). "model" for the later sample = what the earlier calibration would have predicted.
@@ -178,7 +189,7 @@ function rowsOf(s: State, now: number, seq: number, items: RowIn[]): LedgerEntry
     const w = live.find((x) => x.id === it.wellId);
     const snap: LedgerSnap = {
       ec: w?.conductivity != null ? Math.round(w.conductivity) : null, temp: w?.temperature ?? null, flow: w?.flow ?? null, level: w?.level ?? null,
-      boron: w?.boron ?? null, lo: w?.boronLo ?? null, hi: w?.boronHi ?? null,
+      boron: w?.suspended ? null : w?.boron ?? null, lo: w?.suspended ? null : w?.boronLo ?? null, hi: w?.suspended ? null : w?.boronHi ?? null,
       mode: modeLabel(s.mode), limit: limitOf(s.mode),
       spark: it.wellId ? liveSeries(it.wellId, 6, s.events, now).map((p) => p.boron) : [],
     };
@@ -328,7 +339,8 @@ type Act =
   | { type: 'setMode'; mode: Mode; now: number }
   | { type: 'tick'; now: number }
   | { type: 'reset' }
-  | { type: 'dismissToast' };
+  | { type: 'dismissToast' }
+  | { type: 'addWell'; well: NewWell; now: number };
 
 /** Decision + approval side effects shared by "Onayla ve pompalara gönder", "Alternatifi uygula" and the manual path. */
 function decide(s: State, a: { alertId: string; which: 'primary' | 'alternative'; now: number }, manual: boolean): State {
@@ -388,7 +400,12 @@ function inner(s: State, a: Act): State {
     case 'setMode': {
       const seq = s.seq + 1;
       const next = { ...s, mode: a.mode, clock: a.now, seq };
-      return { ...next, ledger: addRows(next, rowsOf(next, a.now, seq, [{ type: 'Mod', text: `Mod değişti: ${modeLabel(a.mode)} · sınır ${fmtLimit(limitOf(a.mode))} mg/l`, who: OPERATOR }])) };
+      const over = liveAt(next, a.now).filter((w) => w.band === 'crit' && w.status !== 'durduruldu' && !w.suspended).map((w) => w.name);
+      return {
+        ...next,
+        ledger: addRows(next, rowsOf(next, a.now, seq, [{ type: 'Mod', text: `Mod değişti: ${modeLabel(a.mode)} · sınır ${fmtLimit(limitOf(a.mode))} mg/l`, who: OPERATOR }])),
+        toast: { id: seq, text: `${modeLabel(a.mode)} seçildi: sınır ${fmtLimit(limitOf(s.mode))} → ${fmtLimit(limitOf(a.mode))} mg/l. ${over.length ? `Sınır üstü: ${over.join(', ')}` : 'Tüm kuyular sınırın altında'}` },
+      };
     }
     case 'addEvent': {
       const seq = s.seq + 1;
@@ -422,7 +439,7 @@ function inner(s: State, a: Act): State {
       const next: State = { ...s, seq };
       return {
         ...next,
-        labRequests: [{ id, wellId: a.wellId, requestedAt: `Bugün ${hhmm(a.now)}`, status: 'bekliyor', origin: 'Operatör', reason: a.reason, modelEst: w?.boron ?? undefined, ec: w?.conductivity ?? undefined }, ...s.labRequests],
+        labRequests: [{ id, wellId: a.wellId, requestedAt: `Bugün ${hhmm(a.now)}`, status: 'bekliyor', origin: 'Operatör', reason: a.reason, modelEst: w?.suspended ? undefined : w?.boron ?? undefined, ec: w?.conductivity ?? undefined }, ...s.labRequests],
         activity: [{ id: `A-${seq}`, icon: 'flask', tone: 'blue', title: `Numune istendi · ${wn}`, when: `Bugün ${hhmm(a.now)}` }, ...s.activity],
         ledger: addRows(next, rowsOf(next, a.now, seq, [{ type: 'Numune', wellId: a.wellId, text: `Numune istendi: ${wn} · ${a.reason}`, who: OPERATOR }])),
         toast: { id: seq, text: `Numune talebi oluşturuldu · ${wn} · ${a.reason}` },
@@ -438,7 +455,7 @@ function inner(s: State, a: Act): State {
       const seq = s.seq + 1;
       const live = liveAt(s, a.now).find((x) => x.id === wellId);
       const wn = wellName(s, wellId);
-      const model = req?.modelEst ?? live?.boron ?? null; // the estimate at sampling time
+      const model = req?.modelEst ?? (live?.suspended ? null : live?.boron ?? null); // the estimate at sampling time
       const ec = a.ec ?? req?.ec ?? live?.conductivity;
       const alertId = (req?.decisionId && s.alerts.find((x) => x.decision?.id === req.decisionId)?.id)
         ?? s.alerts.find((x) => x.wellId === wellId && effStatus(x, a.now) === 'acik')?.id;
@@ -452,6 +469,26 @@ function inner(s: State, a: Act): State {
         activity: [{ id: `A-${seq}`, icon: 'check', tone: 'green', title: `Model yeniden ayarlandı · ${wn}`, when: `Bugün ${hhmm(a.now)}` }, ...s.activity],
         ledger: addRows(next, rowsOf(next, a.now, seq, [{ type: 'Lab sonucu', wellId, text: labText(a.lab, model), who: OPERATOR, alertId, detail: a.summary, detailSrc: a.summarySrc }])),
         toast: { id: seq, text: `Sonuç kaydedildi · ${wn} · model bu kuyuya göre yeniden ayarlandı` },
+      };
+    }
+    case 'addWell': {
+      const seq = s.seq + 1;
+      const id = Math.max(...s.wells.map((w) => w.id)) + 1;
+      const n = a.well;
+      const calibration = { date: calDate(a.now), ecLab: n.ec, boronLab: n.boron };
+      const boron = estimateBoron(calibration, n.ec);
+      const colors = ['#7C3AED', '#0D9488', '#DB2777', '#65A30D'];
+      const well: Well = {
+        id, name: `Kuyu ${id}`, status: 'guvenli', boron, mixing: mixingOf(boron), conductivity: n.ec, temperature: n.temp, level: 12, flow: n.flow,
+        capacity: n.capacity, color: colors[(id - 5) % colors.length], pumpConnected: n.pumpConnected, realId: '', location: n.location, calibration,
+      };
+      const wells = [...s.wells, well];
+      syncSeriesBase(wells);
+      const next: State = { ...s, wells, seq, clock: a.now };
+      return {
+        ...next,
+        ledger: addRows(next, rowsOf(next, a.now, seq, [{ type: 'Senaryo', wellId: id, text: `Kuyu eklendi: ${well.name} · ${n.location}`, who: OPERATOR }])),
+        toast: { id: seq, text: `${well.name} eklendi` },
       };
     }
     case 'apply': return decide(s, a, false);
@@ -546,6 +583,7 @@ function load(): State {
     }
   } catch { /* fall through to the seed */ }
   const st = s ?? initialState();
+  syncSeriesBase(st.wells);
   return syncAlerts(st, st.clock);
 }
 
@@ -565,9 +603,11 @@ interface Api {
   enterLabResult: (id: string, lab: number, dateMs: number) => void;
   saveLabSample: (input: LabSaveInput) => void;
   setMode: (mode: Mode) => void;
+  addWell: (well: NewWell) => void;
   addEvent: (type: EventType, wellId: number) => void;
   clearEvents: () => void;
 }
+export interface NewWell { location: string; ec: number; temp: number; boron: number; flow: number; capacity: number; pumpConnected: boolean }
 export interface LabSaveInput { wellId: number; lab: number; dateMs: number; ec?: number; cl?: number; summary?: string; summarySrc?: 'ai' | 'offline' }
 const StoreCtx = createContext<Api | null>(null);
 
@@ -597,6 +637,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const requestSample = useCallback((wellId: number, reason: string) => dispatch({ type: 'labRequest', wellId, reason, now: Date.now() }), []);
   const enterLabResult = useCallback((id: string, lab: number, dateMs: number) => dispatch({ type: 'labSave', wellId: 0, reqId: id, lab, dateMs, now: Date.now() }), []);
   const saveLabSample = useCallback((input: LabSaveInput) => dispatch({ type: 'labSave', ...input, now: Date.now() }), []);
+  const addWell = useCallback((well: NewWell) => dispatch({ type: 'addWell', well, now: Date.now() }), []);
   const setMode = useCallback((mode: Mode) => dispatch({ type: 'setMode', mode, now: Date.now() }), []);
   const addEvent = useCallback((type: EventType, wellId: number) => dispatch({ type: 'addEvent', eventType: type, wellId, now: Date.now() }), []);
   const clearEvents = useCallback(() => dispatch({ type: 'clearEvents', now: Date.now() }), []);
@@ -606,8 +647,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     now: raw.clock, limit: limitOf(raw.mode), ctx: ctxOf(raw.mode), modeText: modeLabel(raw.mode),
   }), [raw]);
 
-  const value = useMemo<Api>(() => ({ state, approve, applyAlternative, applyManual, markWorkDone, reject, snooze, undo, reset, dismissToast, requestSample, enterLabResult, saveLabSample, setMode, addEvent, clearEvents }),
-    [state, approve, applyAlternative, applyManual, markWorkDone, reject, snooze, undo, reset, dismissToast, requestSample, enterLabResult, saveLabSample, setMode, addEvent, clearEvents]);
+  const value = useMemo<Api>(() => ({ state, approve, applyAlternative, applyManual, markWorkDone, reject, snooze, undo, reset, dismissToast, requestSample, enterLabResult, saveLabSample, setMode, addWell, addEvent, clearEvents }),
+    [state, approve, applyAlternative, applyManual, markWorkDone, reject, snooze, undo, reset, dismissToast, requestSample, enterLabResult, saveLabSample, setMode, addWell, addEvent, clearEvents]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
 

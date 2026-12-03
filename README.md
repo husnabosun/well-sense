@@ -1,69 +1,171 @@
 # WellSense
 
-Operator dashboard demo for drinking- and irrigation-water wells in geothermal regions (Water AI Hackathon 2026). Boron is estimated from cheap sensors (electrical conductivity, temperature, flow).
+Jeotermal bölgelerdeki içme ve sulama suyu kuyuları için operatör paneli (Water AI Hackathon 2026 prototipi).
+Kuyudaki boru ucuz sensörlerden (iletkenlik, sıcaklık, debi) **tahmin eder**, sorun görünce **öneri** verir, öneriyi **dijital ikizde denetir** ve kararı **operatöre** bırakır.
 
-> **All data is mock/synthetic.** There is no real sensor or model connection. Series are generated deterministically in `src/lib/mockData.ts` (no `Math.random`). The "Örnek veri" / "Seviye 1 · sentetik veri" badges stay on screen on purpose.
+> **Durum:** prototip. Canlı sensör ve pompa bağlantısı yoktur; ekrandaki canlı değerler, geçmiş kayıtlar ve etki rakamları örnek veridir. Kuyuların başlangıç değerleri ve laboratuvar numuneleri gerçek Alaşehir ölçümlerinden uyarlanmıştır.
 
-## Run
+## Çalıştırma
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check + production build
+npm run dev     # http://localhost:5173
+npm test
+npm run build
 ```
 
-## Pages
+## Mimari
 
-| Route | Page |
+Düz çizgi: bu repoda çalışan kısım. Kesikli çizgi: planlanan kısım.
+
+```mermaid
+flowchart LR
+  subgraph Saha
+    S[Sensörler: EC, sıcaklık, debi]
+    P[Pompa kontrolörü]
+    L[Laboratuvar raporu PDF]
+  end
+  subgraph Veri["Veri çalışması (data/)"]
+    N[Defterler] --> K[Kalibrasyon katsayısı]
+  end
+  subgraph Tarayici["Tarayıcı (React)"]
+    SIM[Örnek veri ve senaryolar] --> E[Bor tahmini]
+    E --> R[Kural tabanlı öneri]
+    R --> UI[Operatör arayüzü]
+    UI <--> T[Dijital ikiz simülasyonu]
+    UI --> D[(Kayıt defteri, localStorage)]
+    O[Çevrimdışı PDF okuyucu]
+  end
+  subgraph Sunucu["Vercel"]
+    F["api/lab-summary"]
+  end
+  C[Claude API]
+  K --> E
+  L --> F --> C
+  C --> F --> UI
+  L -. API yoksa .-> O --> UI
+  S -. planlanan .-> E
+  UI -. planlanan .-> P
+  R -. planlanan: AI açıklaması .-> C
+```
+
+## Karar akışı
+
+```mermaid
+flowchart TD
+  A[Ölçüm: EC, sıcaklık] --> B[Bor tahmini: kuyunun son lab sonucuna göre]
+  B --> C{Kaynak ne?}
+  C -- EC ve sıcaklık birlikte artmış --> G[Jeotermal karışım]
+  C -- yalnız EC artmış --> H[Tuzlanma: numune al]
+  C -- tek sensör sıçramış --> I[Sensör arızası: kontrol et]
+  G --> J{Bor / etkin sınır}
+  J -- 0,8 altı --> K[İzle]
+  J -- 0,8 ile 1 arası --> L[İzle, numune al]
+  J -- sınır üstü --> M[İçme suyu: durdur · Sulama: karıştır]
+  H & I & K & L & M --> N[Öneri kartı: ne yapmalı, neden, ne olur]
+  N -. isteğe bağlı .-> T[Dijital ikizde dene]
+  T --> N
+  N --> O{Operatör}
+  O -- onaylar --> P[Pompa komutu veya iş emri · sanal]
+  O -- reddeder / erteler --> Q[Kayıt defteri]
+  P --> V[Doğrulama: şebeke boru] --> Q
+```
+
+## Yapay zekâ nerede?
+
+| Parça | Bugün | Plan |
+| --- | --- | --- |
+| Bor tahmini | Kalibrasyon formülü `B = B_lab × (EC / EC_lab)^2,5` | Saha verisiyle öğrenen model |
+| Öneri | Sabit kurallar (`src/lib/recommend.ts`) | Kurallar kalır |
+| "Neden?" açıklaması | Hazır cümle şablonları | AI yazar |
+| Laboratuvar PDF özeti | Claude API (anahtar yoksa çevrimdışı kural okuyucu) | |
+
+```mermaid
+sequenceDiagram
+  participant U as Operatör
+  participant W as Arayüz
+  participant F as api/lab-summary
+  participant C as Claude
+  U->>W: PDF yükler
+  W->>F: PDF + kuyu bağlamı
+  F->>C: istek (API anahtarı yalnız sunucuda)
+  C-->>F: JSON (eksik alan null)
+  F-->>W: doğrulanmış sonuç
+  Note over W: Hata veya 15 sn aşımı: tarayıcıda çevrimdışı okuma
+  W-->>U: özet, onaya sunulur
+  U->>W: kaydeder, kuyu yeniden kalibre edilir
+```
+
+## Demo senaryosu
+
+1. Açılış sayfası → **Demoyu dene** (baştan başlamak için "Demoyu sıfırla").
+2. **Uyarılar:** Kuyu 3 için açık öneri hazır.
+3. **Dijital ikizde dene:** devam et, debiyi düşür, karıştır, durdur.
+4. **Karara dön:** onayla veya reddet; sonuç doğrulanır ve kayıt defterine yazılır.
+5. **Dijital ikiz** sorun yokken de kullanılır: sızıntı, ani karışım, aşırı çekim, tuzlanma, sensör arızası. Gerçek veriyi değiştirmez; tahminler varsayıma dayanır.
+6. **Laboratuvar:** `public/demo-lab/` içindeki örnek PDF'i yükle.
+
+## Çalışmamız
+
+### Özet
+
+Jeotermal bölgelerde kuyu suyuna karışan sıcak akışkan, içme ve sulama suyunu bor açısından riske atar. Bor yalnızca laboratuvarda, aralıklı olarak ölçülür. WellSense, sürekli ölçülebilen iletkenlikten, kuyunun kendi laboratuvar referansını kullanarak boru tahmin eder.
+
+### Yöntem
+
+1. ABD açık arşivi ve Gediz Grabeni'ndeki yayımlanmış çalışmalar derlendi.
+2. İletkenlik ve sıcaklıktan bor tahmin eden regresyon modeli eğitildi (`data/train_model.ipynb`).
+3. Model Türkiye'de sınandı: jeotermal akışkanlar aynı iletkenlikte yaklaşık 4–18 kat fazla bor taşıyor; ABD modeli aşımların ~%31'ini (Salihli) ve ~%50'sini (Alaşehir) yakaladı.
+4. Kuyu bazlı kalibrasyon kuruldu: `B = B_lab × (EC / EC_lab)^2,51`. Yağışlı dönem referans, kurak dönem hedef; her kuyu tahmin edilirken katsayı o kuyu hariç öğrenildi (`data/turkiye_dogrulama.ipynb`).
+
+### Sonuçlar (14 Alaşehir kuyusu)
+
+| Ölçüt | Kuyu bazlı kalibrasyon |
 | --- | --- |
-| `/` | Station overview ("Nasıl çalışır?" strip, KPIs, open alerts) |
-| `/kuyular`, `/kuyular/:id` | Wells; well detail with recommendation card, calibration and lab comparison |
-| `/ikiz` | Digital twin: "Senaryo dene" (demo scenarios), flow + time sliders, cross-section, 48 h forecast |
-| `/uyarilar` | Alerts with recommendation cards |
-| `/laboratuvar` | Sample requests and results; PDF upload with AI summary (every result re-calibrates the well) |
-| `/kayit-defteri` | Ledger: alerts, decisions, pump commands, work orders, samples. CSV and print (PDF) export. `/karar-gunlugu` and `/kanit-arsivi` redirect here |
-| `/model` | Etki özeti: computed KPIs (prevented exceedances, early warning, compliance, lab agreement), estimate-vs-lab scatter, "Yöntem hakkında" modal |
+| Ortalama hata | 0,35 mg/l ("bor değişmez": 0,68) |
+| Yakalanan aşım (≥ 1 mg/l) | 5 / 5 |
+| Yanlış alarm | 9 temiz kuyudan 1'i |
 
-The UI is in Turkish; code is in English.
+![Kurak dönem tahminleri](public/figures/kalibrasyon.png)
 
-## Recommendation flow
+### Veri kaynakları
 
-"Sistem önerir, operatör onaylar, pompa uygular, sistem doğrular." All plan numbers (network boron, running wells, total flow) come from `evaluate()` / `netState()` in `src/lib/recommend.ts`; network boron is the flow-weighted mean of running wells. Wells with `pumpConnected: false` (Kuyu 4) can only be handled by a field work order. In the demo the 30 min verification wait is simulated in about 10 s (`VERIFY_SIM_MS`).
+| Veri | Boyut | Kaynak | Kullanım |
+| --- | --- | --- | --- |
+| Western USA wells & hot springs, 1930–2006 | 1.847 satır (316 uygun) | USGS, ScienceBase | model eğitimi |
+| Alaşehir kuyuları | 30 ölçüm | Tonkul vd. 2021, Environmental Earth Sciences 80:261 | kalibrasyon, demo kuyuları |
+| Salihli | 20 örnek | Özen & Tarcan | bağımsız sınama |
+| Jeotermal akışkanlar | 4 örnek | Filiz, Tarcan & Gemici (DEÜ); Kasap 1984; Tonkul vd. 2021; Özen & Tarcan | karışım hesabı |
 
-Boron estimate per well: `boronLab × (EC / ecLab)^2.5` (`calibration` in `src/config/constants.ts`); each lab result replaces the calibration.
+### Sınırlılıklar
 
-## Real data
+Küçük örneklemli (14 kuyu, iki dönem) bir ön testtir; ani olaylar bu veriyle sınanmadı. Sıradaki adım sahada sürekli sensör verisiyle pilot çalışmadır.
 
-The demo wells are adapted from Alaşehir wells (Tonkul vd. 2021, `data/alasehir_tonkul2021.csv`): Kuyu 1 ← SK13, Kuyu 2 ← SK2, Kuyu 3 ← SK8, Kuyu 4 ← SK12 (not pump-connected). Baseline EC, temperature and boron are the real "kurak" values (SK12 only has a "yagisli" sample). The "Jeotermal sızıntı" scenario mixes in the KLM-2 end-member (`data/jeotermal_akiskan_tr.csv`). The CSVs are bundled at build time (`src/config/alasehir.ts`), so nothing is fetched at run time.
+## Klasör yapısı
 
-## Laboratuvar: PDF upload + AI summary
+```
+api/            Vercel sunucusuz fonksiyon (PDF → Claude)
+assets/brand/   özgün logo dosyaları
+data/           ölçümler, analiz defterleri, sonuçlar
+public/         logo, örnek PDF'ler, açılış sayfası grafiği
+src/
+  config/       sabitler ve gerçek veri okuma
+  lib/          tahmin, öneri, simülasyon, durum yönetimi, testler
+  components/   arayüz parçaları (well/: kuyu sekmeleri, charts/: grafikler)
+  pages/        sayfalar
+```
 
-`api/lab-summary.ts` is a Vercel serverless function that sends the PDF to the Anthropic Messages API (`claude-haiku-5-5`) and returns validated JSON (zod, one retry). The key exists only on the server (`ANTHROPIC_API_KEY`); the frontend never calls Anthropic. Guardrails: PDF only, up to 4,5 MB (Vercel's request limit) and 5 pages, 10 requests / 10 min per IP (in-memory), optional `DEMO_TOKEN` (sent as `x-demo-token`; the Lab page asks for it if the server requires it).
-
-If the call fails, times out (15 s) or the app is offline, the PDF is read in the browser with pdf.js (bundled, no CDN) and a rule-based summary is shown as "Otomatik özet (çevrimdışı)". Sample reports: `public/demo-lab/` (regenerate with `python data/scripts/make_demo_lab_pdfs.py`).
+## Claude API kurulumu
 
 ```bash
 npm i -g vercel
 vercel link
-vercel env add ANTHROPIC_API_KEY      # optionally also DEMO_TOKEN
-vercel dev                            # local, serves the app and /api
-vercel --prod                         # deploy
+vercel env add ANTHROPIC_API_KEY   # isteğe bağlı: DEMO_TOKEN
+vercel dev
 ```
 
-`npm run dev` (plain Vite) has no `/api`, so uploads always use the offline reader there. Copy `.env.example` to `.env.local` for local keys (git-ignored).
+`npm run dev` ile `/api` yoktur; yükleme çevrimdışı okuyucuyu kullanır. Korumalar: yalnız PDF, en çok 4,5 MB ve 5 sayfa, IP başına 10 istek / 10 dk, isteğe bağlı `DEMO_TOKEN`.
 
-## Tests
+## Teknoloji
 
-```bash
-npm test
-```
-
-## Digital twin
-
-`src/lib/twin.ts` holds the model as pure functions; both the cross-section (`WellCrossSection.tsx`) and the forecast chart use them. The flow-to-mixing relation is a literature-based assumption until pilot data exists.
-
-The recommended max flow (largest integer Q with boron below 0.95 × limit for all 48 h) depends on the active limit: 27 m³/sa at 1 mg/l, 32 at 1,5 mg/l, 41 at 2,4 mg/l (checked against a brute-force search in `src/lib/store.test.ts`). Earlier notes quoting 33/34 m³/sa came from a version of the twin without the mode-dependent limit.
-
-## Stack
-
-Vite, React, TypeScript, Tailwind CSS 3, Recharts, Framer Motion, lucide-react, react-router-dom.
+Vite, React, TypeScript, Tailwind CSS, Recharts, Framer Motion, react-router, pdf.js, zod, Vitest.

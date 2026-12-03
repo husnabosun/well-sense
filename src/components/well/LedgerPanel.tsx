@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Download, Printer, Search } from 'lucide-react';
-import Header from '../components/Header';
-import InfoTip, { TIPS } from '../components/InfoTip';
-import { LEDGER_CAT, useStore, type LedgerCat, type LedgerEntry, type LedgerType } from '../lib/store';
-import { fmtLimit, trFmt } from '../lib/twin';
+import InfoTip, { TIPS } from '../InfoTip';
+import { LEDGER_CAT, useStore, type LedgerCat, type LedgerEntry, type LedgerType } from '../../lib/store';
+import { fmtLimit, trFmt } from '../../lib/twin';
 
 const TABS: { key: 'tumu' | LedgerCat; label: string }[] = [
   { key: 'tumu', label: 'Tümü' }, { key: 'olay', label: 'Olaylar' }, { key: 'karar', label: 'Kararlar' },
@@ -31,17 +30,17 @@ function Spark({ values, limit }: { values: number[]; limit: number }) {
   );
 }
 
-export default function Ledger() {
+export default function LedgerPanel({ wellId }: { wellId: number }) {
   const { state } = useStore();
   const [params, setParams] = useSearchParams();
   const [openId, setOpenId] = useState<string | null>(null);
   const tab = TABS.find((t) => t.key === params.get('tur'))?.key ?? 'tumu';
-  const wellF = params.get('kuyu') ?? '';
+  const wellF = String(wellId);
   const q = params.get('q') ?? '';
   const name = (id?: number) => (id ? state.wells.find((w) => w.id === id)?.name ?? `Kuyu ${id}` : '—');
   const set = (k: string, v: string) => { const n = new URLSearchParams(params); if (v) n.set(k, v); else n.delete(k); setParams(n, { replace: true }); };
 
-  const inWell = (e: LedgerEntry) => !wellF || String(e.wellId) === wellF;
+  const inWell = (e: LedgerEntry) => e.wellId == null || e.wellId === wellId;
   const match = (e: LedgerEntry) => !q || `${e.text} ${e.who} ${e.type} ${name(e.wellId)} ${e.alertId ?? ''}`.toLowerCase().includes(q.toLowerCase());
   const base = state.ledger.filter((e) => inWell(e) && match(e));
   const rows = base.filter((e) => tab === 'tumu' || LEDGER_CAT[e.type] === tab);
@@ -70,14 +69,7 @@ export default function Ledger() {
 
   return (
     <>
-      <div className="print:hidden">
-        <Header title="Kayıt defteri" subtitle="Her uyarı, karar, pompa komutu ve numune burada zaman sırasıyla durur; bir satıra tıklayıp kanıtını görebilir, CSV veya denetim raporu olarak dışa aktarabilirsiniz."
-          actions={<>
-            <button type="button" className="btn" onClick={exportCsv} disabled={rows.length === 0}><Download size={16} aria-hidden="true" />CSV indir</button>
-            <button type="button" className="btn" onClick={() => window.print()} disabled={rows.length === 0}><Printer size={16} aria-hidden="true" />Denetim raporu (PDF yazdır)</button>
-          </>} />
-      </div>
-      <div className="space-y-4 p-4 sm:p-7">
+      <div className="space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <div role="group" aria-label="Kayıt türü" className="flex flex-wrap gap-2">
             {TABS.map((t) => (
@@ -85,11 +77,8 @@ export default function Ledger() {
                 className={`btn ${tab === t.key ? '!border-ink !bg-ink !text-white' : ''}`}>{t.label} <span className="opacity-70">{count(t.key)}</span></button>
             ))}
           </div>
-          <label className="sr-only" htmlFor="lg-well">Kuyu</label>
-          <select id="lg-well" className="btn" value={wellF} onChange={(e) => set('kuyu', e.target.value)}>
-            <option value="">Tüm kuyular</option>
-            {state.baseWells.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
+          <button type="button" className="btn" onClick={exportCsv} disabled={rows.length === 0}><Download size={16} aria-hidden="true" />CSV indir</button>
+          <button type="button" className="btn" onClick={() => window.print()} disabled={rows.length === 0}><Printer size={16} aria-hidden="true" />Denetim raporu (PDF yazdır)</button>
           <label className="flex min-w-[200px] flex-1 items-center gap-2 rounded-xl border border-line bg-white px-3">
             <Search size={16} className="text-muted" aria-hidden="true" />
             <input aria-label="Kayıtlarda ara" placeholder="Ara: kuyu, uyarı no, kişi, metin…" className="min-h-[42px] w-full bg-transparent text-sm outline-none" value={q} onChange={(e) => set('q', e.target.value)} />

@@ -7,7 +7,8 @@ export const TIPS = {
   range: 'Tahminin %90 güven aralığı.',
   mixing: 'Kuyu suyuna karışan sıcak, borlu yeraltı suyunun tahmini oranı.',
   source: 'Normal / Jeotermal karışım / Tuzlanma / Sensör şüpheli — iletkenlik ve sıcaklığın birlikte mi ayrı mı değiştiğine bakılarak belirlenir.',
-  confidence: 'Sensör sağlığına ve son kalibrasyonun ne kadar yeni olduğuna göre.',
+  confidence: 'Sensörlerin birbiriyle ne kadar tutarlı olduğuna göre bor tahminine ne kadar güvenebileceğinizi gösterir.',
+  priority: 'Ne kadar hızlı müdahale gerektiğini gösterir.',
   pump: 'Pompanın şu anki çalışma yüzdesi.',
   limit: 'Seçilen moda göre geçerli bor sınırı (içme suyu: bölge; sulama: ürün).',
 } as const;

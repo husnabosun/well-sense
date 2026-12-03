@@ -21,10 +21,11 @@ function Tip({ active, payload }: TooltipProps<number, string>) {
 export default function WellChart({ wellId }: { wellId: number }) {
   const { state } = useStore();
   const { limit } = state;
+  const suspended = !!state.wells.find((w) => w.id === wellId)?.suspended;
   const labs = useMemo(() => wellSeriesWithLab(wellId), [wellId]);
   const data = useMemo(
-    () => liveSeries(wellId, 72, state.events, state.now).map((p, i) => ({ ...p, lab: labs[i]?.lab, band: [p.lo, p.hi] as [number, number] })),
-    [wellId, labs, state.events, state.now],
+    () => liveSeries(wellId, 72, state.events, state.now).map((p, i) => ({ ...p, lab: labs[i]?.lab, band: [p.lo, p.hi] as [number, number] })).filter((p) => !suspended || p.h < -3),
+    [wellId, labs, state.events, state.now, suspended],
   );
   const top = Math.ceil(Math.max(limit * 1.3, ...data.map((d) => d.hi)) * 2) / 2;
   return (
@@ -37,7 +38,7 @@ export default function WellChart({ wellId }: { wellId: number }) {
             tickFormatter={(v: number) => trFmt(v, 1)} />
           <Tooltip content={<Tip />} cursor={{ stroke: '#9CA3AF', strokeDasharray: '3 3' }} />
           <ReferenceLine y={limit * 0.8} stroke="#F59E0B" strokeDasharray="2 3"
-            label={{ value: 'Uyarı eşiği (0,8 × sınır)', position: 'insideBottomRight', fill: '#B45309', fontSize: 11 }} />
+            label={{ value: 'Uyarı eşiği (0,8 × sınır)', position: 'insideBottomLeft', fill: '#B45309', fontSize: 11 }} />
           <ReferenceLine y={limit} stroke="#E5484D" strokeDasharray="6 4"
             label={{ value: `Sınır ${fmtLimit(limit)} mg/l · ${state.modeText}`, position: 'insideTopRight', fill: '#E5484D', fontSize: 11 }} />
           <Area dataKey="band" stroke="none" fill="#2563EB" fillOpacity={0.15} isAnimationActive={false} activeDot={false} />

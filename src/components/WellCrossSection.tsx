@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { boron, drawdown, mixing, trFmt, type TwinEvent } from '../lib/twin';
+import { CB, CG, drawdown, trFmt, type TwinEvent } from '../lib/twin';
 import { usePrefersReducedMotion } from '../lib/reducedMotion';
 
 // ---------- Geometry (SVG user units) ----------
@@ -50,7 +50,7 @@ function waterTablePath(dPx: number): string {
 
 /** Plume rising along the fault; height proportional to mixing fraction. */
 function plumeTopY(m: number): number {
-  return clamp(PLUME_BASE_Y - 14 - 8000 * (m - 0.0036), 196, PLUME_BASE_Y - 14);
+  return clamp(PLUME_BASE_Y - 14 - 2200 * m, 196, PLUME_BASE_Y - 14);
 }
 function plumePath(m: number): string {
   const top = plumeTopY(m);
@@ -69,13 +69,14 @@ function boronColor(b: number): string {
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
-interface Props { q: number; t: number; event: TwinEvent }
+/** q: what the well pumps (0 = stopped); wellB: boron in the well water; cleanQ: clean water blended at the surface. */
+interface Props { q: number; t: number; event: TwinEvent; wellB: number; cleanQ?: number }
 
-export default function WellCrossSection({ q, t, event }: Props) {
+export default function WellCrossSection({ q, t, event, wellB: b, cleanQ = 0 }: Props) {
   const reduce = usePrefersReducedMotion();
-  const m = mixing(q, t, event);
-  const b = boron(q, t, event);
-  const dd = drawdown(q);
+  const m = Math.max(0, (b - CB) / (CG - CB));
+  const stopped = q <= 0;
+  const dd = stopped ? 0 : Math.max(0, drawdown(q));
   const dPx = dd * DRAW_SCALE;
   const wt = waterTablePath(dPx);
   const waterY = Y_WT + dPx;
@@ -120,8 +121,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
 
         {/* Sky / surface strip */}
         <rect x={X0} y="20" width={X1 - X0} height={Y_SURFACE - 20} fill="url(#xs-sky)" />
-        <ellipse cx="150" cy="48" rx="26" ry="8" fill="#fff" opacity=".8" /><ellipse cx="170" cy="42" rx="18" ry="7" fill="#fff" opacity=".8" />
-
+        
         {/* Subsurface layers (clipped) */}
         <g clipPath="url(#xs-clip)">
           <rect x={X0} y={Y_SURFACE} width={X1 - X0} height={Y_WT - Y_SURFACE} fill="url(#xs-unsat)" />
@@ -176,7 +176,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
         <rect x={CX - 5} y={Y_SURFACE - 2} width="10" height={Y_SCREEN_BOTTOM - Y_SURFACE + 2} fill="url(#xs-bore)" />
         {/* riser pipe with pumping flow */}
         <motion.path d={`M${CX} ${Y_SCREEN_BOTTOM - 8} V${Y_SURFACE}`} stroke={color} initial={false} animate={{ stroke: color }} transition={tw} strokeWidth="3.5" fill="none" />
-        {reduce ? (
+        {stopped ? null : reduce ? (
           <path d={`M${CX} ${Y_SCREEN_BOTTOM - 8} V${Y_SURFACE}`} stroke="#fff" strokeOpacity=".8" strokeWidth="1.6" strokeDasharray="3 7" fill="none" />
         ) : (
           <motion.path d={`M${CX} ${Y_SCREEN_BOTTOM - 8} V${Y_SURFACE}`} stroke="#fff" strokeOpacity=".85" strokeWidth="1.6" strokeDasharray="3 7" fill="none"
@@ -213,7 +213,14 @@ export default function WellCrossSection({ q, t, event }: Props) {
             <circle cx={CX} cy={Y_SURFACE - 44.5} r="3.5" fill="#16A34A" />
           </>
         )}
-        <text x={CX - 30} y={Y_SURFACE - 12} textAnchor="end" fontSize="13" fill="#4B5563">Pompa</text>
+        <text x={CX - 30} y={Y_SURFACE - 12} textAnchor="end" fontSize="13" fill="#4B5563">{stopped ? 'Pompa durdu' : cleanQ > 0 ? '' : 'Pompa'}</text>
+        {cleanQ > 0 && (
+          <g>
+            <path d={`M${CX - 130} 44 V${Y_SURFACE - 18} H${CX - 14}`} stroke="#2563EB" strokeWidth="5" fill="none" strokeLinejoin="round" />
+            <rect x={CX - 194} y="24" width="128" height="22" rx="11" fill="#2563EB" />
+            <text x={CX - 130} y="39" textAnchor="middle" fontSize="13" fontWeight="600" fill="#fff">+ temiz su {cleanQ}</text>
+          </g>
+        )}
 
         {/* Drawdown dimension */}
         <g stroke="#1E3A5F" strokeWidth="1">
@@ -263,7 +270,7 @@ export default function WellCrossSection({ q, t, event }: Props) {
 
       <div className="mt-3 grid grid-cols-3 gap-3">
         <Readout label="Jeotermal karışım" value={`%${mixPct}`} />
-        <Readout label="Tahmini bor" value={trFmt(b)} unit="mg/l" />
+        <Readout label="Kuyudaki bor" value={trFmt(b)} unit="mg/l" />
         <Readout label="Su seviyesi düşümü" value={trFmt(dd, 1)} unit="m" />
       </div>
     </div>

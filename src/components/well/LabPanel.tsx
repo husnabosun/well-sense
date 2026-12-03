@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileUp, Loader2, Sparkles, Upload } from 'lucide-react';
-import Header from '../components/Header';
-import Modal from '../components/Modal';
-import { effStatus, useStore, type LabRequest } from '../lib/store';
-import { recommend } from '../lib/recommend';
-import { analyzeReport, MAX_BYTES, preloadPdf, TOKEN_KEY, ruleSummary, type Analysis, type Ctx } from '../lib/labReport';
-import { trFmt } from '../lib/twin';
+import Modal from '../Modal';
+import { effStatus, useStore, type LabRequest } from '../../lib/store';
+import { recommend } from '../../lib/recommend';
+import { analyzeReport, MAX_BYTES, preloadPdf, TOKEN_KEY, ruleSummary, type Analysis, type Ctx } from '../../lib/labReport';
+import { trFmt } from '../../lib/twin';
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' });
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -40,9 +39,8 @@ function ResultForm({ req, onClose }: { req: LabRequest; onClose: () => void }) 
 }
 
 /** "Sonuç yükle": PDF → reading → editable confirmation + summary → save. */
-function UploadModal({ onClose, firstWell }: { onClose: () => void; firstWell: number }) {
+function UploadModal({ onClose, wellId }: { onClose: () => void; wellId: number }) {
   const { state, saveLabSample } = useStore();
-  const [wellId, setWellId] = useState(firstWell);
   const [phase, setPhase] = useState<'pick' | 'reading' | 'confirm'>('pick');
   const [err, setErr] = useState('');
   const [drag, setDrag] = useState(false);
@@ -56,7 +54,7 @@ function UploadModal({ onClose, firstWell }: { onClose: () => void; firstWell: n
     const w = state.wells.find((x) => x.id === id)!;
     const open = state.alerts.find((a) => a.wellId === id && effStatus(a, Date.now()) === 'acik');
     return {
-      wellName: `${w.name} (${w.realId})`, estimate: w.boron, mode: state.modeText, limit: state.limit,
+      wellName: `${w.name} (${w.realId})`, estimate: w.suspended ? null : w.boron, mode: state.modeText, limit: state.limit,
       calibration: state.baseWells.find((x) => x.id === id)?.calibration ?? null,
       recommendation: open ? recommend(open, state.wells, state.ctx).primary.label : null,
     };
@@ -94,11 +92,6 @@ function UploadModal({ onClose, firstWell }: { onClose: () => void; firstWell: n
     <Modal title="Sonuç yükle" onClose={onClose} wide>
       {phase === 'pick' && (
         <div className="space-y-4">
-          <label className="block text-sm font-medium">Kuyu
-            <select className="btn mt-1 w-full justify-start" value={wellId} onChange={(e) => setWellId(+e.target.value)}>
-              {state.baseWells.map((w) => <option key={w.id} value={w.id}>{w.name} ({w.realId})</option>)}
-            </select>
-          </label>
           <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
             onDrop={(e) => { e.preventDefault(); setDrag(false); take(e.dataTransfer.files[0]); }}
             className={`flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center ${drag ? 'border-brand bg-[#E8F0FE]' : 'border-line bg-bg'}`}>
@@ -124,16 +117,10 @@ function UploadModal({ onClose, firstWell }: { onClose: () => void; firstWell: n
           <h3 className="text-sm font-bold">Okunan değerleri kontrol edin</h3>
           {mismatch && (
             <p role="alert" className="rounded-xl bg-[#FFF1DF] px-3 py-2 text-sm text-[#9A5B00]">
-              Rapordaki kuyu ({real}) seçilen kuyuyla eşleşmiyor; {mismatch.name} olabilir.{' '}
-              <button type="button" className="font-semibold underline" onClick={() => { setWellId(mismatch.id); if (file) run(file, mismatch.id); }}>{mismatch.name} için yeniden oku</button>
+              Rapordaki kuyu ({real}) bu sayfanın kuyusuyla eşleşmiyor; rapor {mismatch.name} için olabilir. O kuyunun sayfasından yükleyin.
             </p>
           )}
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-sm font-medium">Kuyu
-              <select className="btn mt-1 w-full justify-start" value={wellId} onChange={(e) => setWellId(+e.target.value)}>
-                {state.baseWells.map((w) => <option key={w.id} value={w.id}>{w.name} ({w.realId})</option>)}
-              </select>
-            </label>
             <label className="block text-sm font-medium">Numune tarihi
               <input type="date" className="btn mt-1 w-full justify-start" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
             </label>
@@ -180,27 +167,25 @@ function UploadModal({ onClose, firstWell }: { onClose: () => void; firstWell: n
   );
 }
 
-export default function Lab() {
+export default function LabPanel({ wellId }: { wellId: number }) {
   const { state } = useStore();
   const [active, setActive] = useState<LabRequest | null>(null);
   const [upload, setUpload] = useState(false);
   useEffect(() => { preloadPdf().catch(() => undefined); }, []); // so the offline reader is ready before it is needed
-  const pending = state.labRequests.filter((l) => l.status === 'bekliyor');
-  const results = [...state.labResults].sort((a, b) => b.atMs - a.atMs);
+  const pending = state.labRequests.filter((l) => l.status === 'bekliyor' && l.wellId === wellId);
+  const results = state.labResults.filter((r) => r.wellId === wellId).sort((a, b) => b.atMs - a.atMs);
   const name = (id: number) => state.wells.find((w) => w.id === id)?.name;
 
   return (
     <>
-      <Header title="Laboratuvar" subtitle="Laboratuvar raporunu (PDF) yükleyip değerleri okutabilir, tahminin sonuçla ne kadar tuttuğunu görebilirsiniz; her sonuç kuyuyu yeniden kalibre eder."
-        actions={<button type="button" className="btn btn-dark" onClick={() => setUpload(true)}><Upload size={16} aria-hidden="true" />Sonuç yükle</button>} />
-      <div className="grid gap-5 p-4 sm:p-7 xl:grid-cols-[380px_1fr] xl:items-start">
+      <div className="grid gap-5 p-4 sm:p-6 xl:grid-cols-[380px_1fr] xl:items-start">
         <div className="space-y-5">
           <section className="card p-5" aria-labelledby="lab-up">
             <h2 id="lab-up" className="text-lg font-bold">Rapor yükle</h2>
-            <p className="mt-1 text-sm text-muted">PDF raporu yükleyin; bor, iletkenlik, sıcaklık ve klorür okunur, kısa bir özet hazırlanır. Kaydetmeden önce değerleri siz onaylarsınız.</p>
-            <div className="mt-3 text-xs text-muted">
+            <button type="button" className="btn btn-dark mt-3 w-full" onClick={() => setUpload(true)}><Upload size={16} aria-hidden="true" />Sonuç yükle</button>
+            <div className={`mt-3 text-xs text-muted ${wellId > 4 ? 'hidden' : ''}`}>
               <span className="inline-flex items-center gap-1 font-medium text-ink"><Download size={13} aria-hidden="true" />Örnek rapor indir:</span>{' '}
-              {DEMO_FILES.map(([l, f], i) => <span key={f}>{i > 0 && ' · '}<a className="text-brand underline" href={`/demo-lab/${f}`} download>{l}</a></span>)}
+              {DEMO_FILES.filter(([l]) => l === `Kuyu ${wellId}`).map(([l, f], i) => <span key={f}>{i > 0 && ' · '}<a className="text-brand underline" href={`/demo-lab/${f}`} download>{l}</a></span>)}
             </div>
           </section>
           <section className="card p-5" aria-labelledby="lab-pending">
@@ -208,7 +193,7 @@ export default function Lab() {
               <h2 id="lab-pending" className="text-lg font-bold">Bekleyen numune talepleri</h2>
               <span className="chip bg-[#FFF1DF] text-[#9A5B00]">{pending.length}</span>
             </div>
-            {pending.length === 0 ? <p className="mt-3 text-sm text-muted">Bekleyen talep yok. Bir öneri numune istediğinde ya da “Numune iste” düğmesine bastığınızda talep burada görünür.</p> : (
+            {pending.length === 0 ? <p className="mt-3 text-sm text-muted">Bekleyen talep yok.</p> : (
               <ul className="mt-3 space-y-2">
                 {pending.map((l) => (
                   <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-bg p-3">
@@ -230,7 +215,7 @@ export default function Lab() {
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead><tr className="border-b border-line text-left text-muted">
-                <th className="py-2 font-medium">Tarih</th><th className="font-medium">Kuyu</th><th className="font-medium">Lab (mg/l)</th><th className="font-medium">Tahmin (numune anında)</th><th className="font-medium">Fark</th>
+                <th className="py-2 font-medium">Tarih</th><th className="font-medium">Lab (mg/l)</th><th className="font-medium">Tahmin (numune anında)</th><th className="font-medium">Fark</th>
               </tr></thead>
               <tbody>
                 {results.map((r) => {
@@ -238,7 +223,7 @@ export default function Lab() {
                   const ok = diff != null && Math.abs(diff) <= 0.1 + 1e-9;
                   return (
                     <tr key={r.id} className="border-b border-line align-top last:border-0">
-                      <td className="py-3">{fmtDate(r.atMs)}</td><td>{name(r.wellId)}</td><td>{trFmt(r.lab)}</td><td>{r.model == null ? '—' : trFmt(r.model)}</td>
+                      <td className="py-3">{fmtDate(r.atMs)}</td><td>{trFmt(r.lab)}</td><td>{r.model == null ? '—' : trFmt(r.model)}</td>
                       <td>
                         {diff == null ? <span className="text-muted">ilk numune</span> : <span className={`chip ${ok ? 'bg-[#E7F6EC] text-[#15803D]' : 'bg-[#FFF1DF] text-[#9A5B00]'}`}>{diff >= 0 ? '+' : '−'}{trFmt(Math.abs(diff))}</span>}
                         {r.summary && (
@@ -257,7 +242,7 @@ export default function Lab() {
         </section>
       </div>
       {active && <ResultForm req={active} onClose={() => setActive(null)} />}
-      {upload && <UploadModal onClose={() => setUpload(false)} firstWell={pending[0]?.wellId ?? 3} />}
+      {upload && <UploadModal onClose={() => setUpload(false)} wellId={wellId} />}
     </>
   );
 }

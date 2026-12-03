@@ -9,7 +9,7 @@ export const VERIFY_SIM_MS = 10_000; // demo: the 30 min wait before checking th
 export const VERIFY_REAL_MIN = 30
 export const PUMP_REPLY_MS = 1_500; // virtual pump controller answers after this long;
 export const SYSTEM_ACTOR = 'Sistem';
-export const STORAGE_KEY = 'wellsense-demo-v4';
+export const STORAGE_KEY = 'wellsense-demo-v7';
 export const SNOOZE_MS = 60 * 60 * 1000;
 export const TICK_MS = 1000; // live refresh while a demo event is running
 export const NOW_HOUR = 14; // the history charts pretend "now" is 14:00
@@ -104,6 +104,8 @@ export const TWIN_DEFAULT_Q = 45;
 export const FEQ = { base: 0.0015, slope: 0.0035, exp: 0.73, q0: 25 }; // equilibrium mixing vs flow
 export const TWIN_SPIKE = { at: 6, size: 0.006, tau: 10 }; // "ani karışım" event
 export const TWIN_SLOW_RATE = 0.00012; // "yavaş kirlenme" event, mixing per hour
+export const WHATIF_SPIKE = 2.5; // what-if: boron jump of a sudden mix, mg/l
+export const WHATIF_LEAK_PER_H = 0.06; // what-if: boron rise of a slow leak, mg/l per hour
 
 // ---------- source labels ----------
 export const SOURCE_LABEL = {

@@ -28,12 +28,13 @@ export interface Well {
   color: string;
   capacity: number; // max flow, m³/sa
   pumpConnected: boolean; // smart pump controller (Modbus) vs. manual valve
-  realId: string; // real Alaşehir well the values are adapted from
+  realId: string; // real Alaşehir well the values are adapted from ('' for wells added by the user)
+  location: string;
   calibration: Calibration;
 }
 
 export const WELLS: Well[] = WELL_SEEDS.map((w) => ({
-  id: w.id, name: w.name, status: 'guvenli', boron: estimateBoron(w.calibration, w.conductivity), mixing: mixingOf(estimateBoron(w.calibration, w.conductivity)), realId: w.realId,
+  id: w.id, name: w.name, status: 'guvenli', boron: estimateBoron(w.calibration, w.conductivity), mixing: mixingOf(estimateBoron(w.calibration, w.conductivity)), realId: w.realId, location: `Alaşehir · ${w.realId}`,
   conductivity: w.conductivity, temperature: w.temperature, flow: w.flow, level: w.level, color: w.color, capacity: w.capacity,
   pumpConnected: w.pumpConnected, calibration: w.calibration,
 }));
@@ -48,8 +49,8 @@ export const SEVERITY_STYLE: Record<Severity, string> = {
 };
 
 export const TEAM = [
-  { initials: 'OP', name: '[Operatör adı]', role: 'Vardiya operatörü', tone: 'blue' },
-  { initials: 'SK', name: '[Sorumlu adı]', role: 'Su kalitesi sorumlusu', tone: 'orange' },
+  { initials: 'AK', name: 'Ayşe K.', role: 'Vardiya operatörü', tone: 'blue' },
+  { initials: 'MD', name: 'Mehmet D.', role: 'Su kalitesi sorumlusu', tone: 'orange' },
 ] as const;
 
 // ---- Sensor series ----
@@ -63,9 +64,13 @@ export function hourLabel(hoursAgo: number): string {
   return `${String(h).padStart(2, '0')}:00`;
 }
 
+/** Base boron of wells added at run time, so their charts have a history too. */
+const addedBase = new Map<number, number>();
+export const syncSeriesBase = (wells: Well[]) => wells.forEach((w) => { if (!WELLS.some((x) => x.id === w.id) && w.boron != null) addedBase.set(w.id, w.boron); });
+
 function boronAt(wellId: number, hoursAgo: number): number {
   // Baseline = the real value; small deterministic wobble so the history looks like a live signal.
-  const base = WELLS.find((w) => w.id === wellId)?.boron ?? 0;
+  const base = WELLS.find((w) => w.id === wellId)?.boron ?? addedBase.get(wellId) ?? 0;
   return base * (1 + 0.025 * wave(hoursAgo, wellId));
 }
 

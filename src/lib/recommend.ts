@@ -16,6 +16,7 @@ export interface WellLike {
   id: number; name: string; status: string;
   boron: number | null; flow: number | null; capacity: number;
   pumpConnected?: boolean; // default true
+  suspended?: boolean; // sensor check pending: the boron estimate must not be used
   ecRisePct?: number; tempRise?: number; // change caused by the running event: % of base EC, °C
 }
 export interface AlertInput { wellId: number; source: Source; startedHoursAgo: number; boron?: number }
@@ -45,7 +46,8 @@ export interface ActionOption {
 export interface Recommendation {
   primary: ActionOption;
   alternative: ActionOption | null;
-  why: string;
+  reason: string; // at most two short sentences for the card
+  why: string; // the longer explanation
   confidence: Confidence;
   boron: number | null;
 }
@@ -57,7 +59,7 @@ const flowOf = (w: WellLike) => w.flow ?? 0;
 export function networkBoron(wells: WellLike[]): number | null {
   let q = 0, qb = 0;
   for (const w of wells) {
-    if (!isRunning(w) || w.boron == null || flowOf(w) <= 0) continue;
+    if (!isRunning(w) || w.suspended || w.boron == null || flowOf(w) <= 0) continue;
     q += flowOf(w); qb += flowOf(w) * w.boron;
   }
   return q > 0 ? qb / q : null;
@@ -90,7 +92,7 @@ export const agoText = (h: number) => (h < 1 ? 'Az önce' : h < 24 ? `${Math.rou
 /** Running, pump-connected wells below `cleanBelow` with spare capacity, cleanest first, excluding `excludeId`. */
 function cleanCandidates(wells: WellLike[], excludeId: number, cleanBelow: number): WellLike[] {
   return wells
-    .filter((w) => w.id !== excludeId && isRunning(w) && w.pumpConnected !== false && w.boron != null && w.boron < cleanBelow && w.capacity - flowOf(w) > 0)
+    .filter((w) => w.id !== excludeId && isRunning(w) && w.pumpConnected !== false && !w.suspended && w.boron != null && w.boron < cleanBelow && w.capacity - flowOf(w) > 0)
     .sort((a, b) => (a.boron as number) - (b.boron as number));
 }
 
@@ -151,10 +153,35 @@ const sampleOption = (wells: WellLike[], w: WellLike) =>
 const watchOption = (wells: WellLike[], w: WellLike) =>
   option('izle', `İzle: ${w.name}`, { flows: {}, monitor: w.id }, wells, 'kuyu izlemeye alınır');
 
+export interface Metric { label: string; before: string; after: string; delta: string }
+/** "Ne olur?": only the network numbers that visibly change, as before → after with the difference. */
+export function changedMetrics(before: NetState, after: NetState): Metric[] {
+  const out: Metric[] = [];
+  const add = (label: string, a: number | null, b: number | null, digits: number, unit: string, asPct: boolean) => {
+    if (a == null || b == null) return;
+    const fa = trFmt(a, digits), fb = trFmt(b, digits);
+    if (fa === fb) return;
+    const sign = b > a ? '+' : '−';
+    const delta = asPct && a !== 0 ? `${sign}%${Math.round((Math.abs(b - a) / a) * 100)}` : `${sign}${trFmt(Math.abs(b - a), digits)}`;
+    out.push({ label, before: fa, after: `${fb}${unit}`, delta });
+  };
+  add('Şebekeye giden bor', before.boron, after.boron, 2, ' mg/l', true);
+  add('Çalışan kuyu', before.running, after.running, 0, '', false);
+  add('Toplam debi', before.flow, after.flow, 0, ' m³/sa', true);
+  return out;
+}
+/** One sentence for actions that leave the water as it is. */
+export function noChangeText(action: ActionKey, wellName: string): string {
+  if (action === 'sensor') return `Bu eylem suyu değiştirmez; sensör kontrol edilene kadar ${wellName} bor tahmini kullanılmaz.`;
+  if (action === 'numune') return 'Bu eylem suyu değiştirmez; laboratuvar sonucu yaklaşık 24 saatte gelir.';
+  if (action === 'izle') return `Bu eylem suyu değiştirmez; ${wellName} izlemeye alınır.`;
+  return 'Bu eylem suyu değiştirmez.';
+}
+
 /** The core: turn an alert plus the current (live) wells and the active mode into a recommendation. */
 export function recommend(alert: AlertInput, wells: WellLike[], ctx: Ctx = DEFAULT_CTX): Recommendation {
   const w = wells.find((x) => x.id === alert.wellId)!;
-  const b = alert.boron ?? w.boron;
+  const b = alert.source === 'sensor_fault' || w.suspended ? null : alert.boron ?? w.boron;
   const warnAt = WARN_FRACTION * ctx.limit;
   const target = BLEND_FRACTION * ctx.limit;
   const bTxt = b == null ? '—' : trFmt(b);
@@ -169,6 +196,7 @@ export function recommend(alert: AlertInput, wells: WellLike[], ctx: Ctx = DEFAU
     return {
       primary: option('sensor', `Sensörü kontrol et: ${w.name}`, { flows: {}, sensorCheck: w.id }, wells, 'bakım ekibine kontrol işi açılır'),
       alternative: watchOption(wells, w), confidence: 'orta', boron: b,
+      reason: 'Yalnızca iletkenlik sensörü sıçradı; diğer sensörler yerinde.',
       why: 'Yalnızca iletkenlik sensörü bir anda sıçradı, sıcaklık ve debi yerinde. Bu bir sensör arızasına benziyor; bu veriyle bor tahmini güvenilir değil, kuyuyu durdurmak için neden yok.',
     };
   }
@@ -176,6 +204,7 @@ export function recommend(alert: AlertInput, wells: WellLike[], ctx: Ctx = DEFAU
   if (alert.source === 'salinity') {
     return {
       primary: sampleOption(wells, w), alternative: watchOption(wells, w), confidence: 'yüksek', boron: b,
+      reason: 'İletkenlik arttı, sıcaklık değişmedi: tuzlanmaya benziyor.',
       why: 'İletkenlik arttı ama sıcaklık değişmedi; bu tuzlanmaya işaret ediyor, bor artışı beklenmiyor. Numune alınması önerilir.',
     };
   }
@@ -188,12 +217,14 @@ export function recommend(alert: AlertInput, wells: WellLike[], ctx: Ctx = DEFAU
     if (alert.source === 'geothermal') {
       return {
         primary: watchOption(wells, w), alternative: sampleOption(wells, w), confidence: 'orta', boron: b,
+        reason: `İletkenlik ve sıcaklık birlikte yükseliyor. Bor henüz düşük (${bTxt} mg/l).`,
         why: `${geoText} Tahmini bor henüz düşük (${bTxt} mg/l, ${lim}) ama karışım sürerse sınır aşılabilir; kuyu izlenmeli.`,
       };
     }
     return {
       primary: option('devam', `Çalışmaya devam: ${w.name}`, { flows: {} }, wells, 'hiçbir ayar değişmez'),
       alternative: watchOption(wells, w), confidence: 'yüksek', boron: b,
+      reason: `Tahmini bor ${bTxt} mg/l, ${lim}.`,
       why: why('İletkenlik ve sıcaklık beklenen aralıkta dalgalanıyor.'),
     };
   }
@@ -201,6 +232,7 @@ export function recommend(alert: AlertInput, wells: WellLike[], ctx: Ctx = DEFAU
   if (b < ctx.limit) {
     return {
       primary: watchOption(wells, w), alternative: sampleOption(wells, w), confidence: 'orta', boron: b,
+      reason: `Tahmini bor ${bTxt} mg/l: sınıra yaklaşıyor (${lim}).`,
       why: why(`${geoText} Henüz sınırın altında; bugün bir numune almak tahmini doğrular.`),
     };
   }
@@ -208,9 +240,10 @@ export function recommend(alert: AlertInput, wells: WellLike[], ctx: Ctx = DEFAU
   const blend = blendOption(wells, w, target, ctx.limit);
   const stop = stopOption(wells, w, target);
   const sample = sampleOption(wells, w);
+  const reason = `Tahmini bor ${bTxt} mg/l, ${lim}. ${alert.source === 'geothermal' ? 'Jeotermal karışıma benziyor.' : 'Değer kalıcı olarak yüksek.'}`;
   if (ctx.kind === 'icme') {
-    return { primary: stop, alternative: blend ?? sample, confidence: 'yüksek', boron: b, why: why(`${geoText} İçme suyunda sınır aşılamaz; kuyu devreden çıkarılmalı.`) };
+    return { reason, primary: stop, alternative: blend ?? sample, confidence: 'yüksek', boron: b, why: why(`${geoText} İçme suyunda sınır aşılamaz; kuyu devreden çıkarılmalı.`) };
   }
-  if (blend) return { primary: blend, alternative: stop, confidence: 'yüksek', boron: b, why: why(`${geoText} Sulamada sınırın altında karışım yeterli.`) };
-  return { primary: stop, alternative: sample, confidence: 'yüksek', boron: b, why: why(`${geoText} Karıştırmaya uygun, boş kapasiteli temiz kuyu yok.`) };
+  if (blend) return { reason, primary: blend, alternative: stop, confidence: 'yüksek', boron: b, why: why(`${geoText} Sulamada sınırın altında karışım yeterli.`) };
+  return { reason, primary: stop, alternative: sample, confidence: 'yüksek', boron: b, why: why(`${geoText} Karıştırmaya uygun, boş kapasiteli temiz kuyu yok.`) };
 }

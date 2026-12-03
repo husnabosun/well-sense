@@ -1,20 +1,17 @@
 import { useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 
-const KEY = 'wellsense-howitworks-dismissed';
-const read = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
-
 const STEPS = [
   'Ucuz sensörler ölçer',
   'WellSense boru tahmin eder ve kaynağını ayırır',
   'Operatöre ne yapacağını söyler; onaylanırsa pompalar uygular',
 ];
 
-/** Dismissible 3-step "Nasıl çalışır?" strip on the overview. */
+/** Collapsible 3-step "Nasıl çalışır?" strip on the overview. */
 export default function HowItWorks() {
-  const [hidden, setHidden] = useState(read);
-  if (hidden) return null;
-  const close = () => { setHidden(true); try { localStorage.setItem(KEY, '1'); } catch { /* storage unavailable */ } };
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" className="mx-4 mt-3 text-sm text-brand underline sm:mx-6" onClick={() => setOpen(true)}>Nasıl çalışır?</button>;
+  const close = () => setOpen(false);
   return (
     <section className="mx-4 mt-4 rounded-2xl border border-line bg-white p-4 sm:mx-7" aria-label="Nasıl çalışır?">
       <div className="flex items-start justify-between gap-3">

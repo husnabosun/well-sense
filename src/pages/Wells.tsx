@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
+import AddWell from '../components/AddWell';
 import ActionChip from '../components/ActionChip';
 import Sparkline from '../components/Sparkline';
 import PumpBar from '../components/PumpBar';
@@ -10,6 +11,8 @@ import { liveSeries } from '../lib/sim';
 import { useStore, wellChip } from '../lib/store';
 import { runningCount } from '../lib/recommend';
 import { fmtLimit, trFmt } from '../lib/twin';
+import { SUSPENDED_TEXT } from '../lib/labels';
+import { wellPath } from '../lib/routes';
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
 
@@ -24,7 +27,7 @@ export default function Wells() {
   ];
   return (
     <>
-      <Header title="Kuyular" subtitle={<><span>Tüm kuyuların durumunu, tahmini borunu ve pompa hızını görür, ayrıntı için bir kuyuya tıklayabilirsiniz.</span><span className="chip bg-[#FFF1DF] text-[#9A5B00]">Örnek veri</span></>} />
+      <Header title="Kuyular" actions={<AddWell />} />
       <div className="space-y-5 p-4 sm:p-7">
         <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Özet">
           {summary.map((s) => (
@@ -45,17 +48,19 @@ export default function Wells() {
             return (
               <li key={w.id} className="card flex flex-col p-5">
                 <div className="flex items-center justify-between">
-                  <b className="text-lg">{w.name}</b>
+                  <div><b className="text-lg">{w.name}</b><div className="text-xs text-muted">{w.location}</div></div>
                   <span className={`chip ${STATUS_STYLE[w.status]}`}>{STATUS_LABEL[w.status]}</span>
                 </div>
                 {noData ? (
                   <p className="mt-4 text-sm text-muted">Planlı bakımda; ölçüm verisi yok.</p>
                 ) : (
                   <>
+                    {w.suspended ? <p className="mt-3 text-sm font-semibold text-[#9A5B00]">{SUSPENDED_TEXT}</p> : <>
                     <div className="mt-3 text-3xl font-bold">{trFmt(w.boron!)} <span className="text-sm font-medium text-muted">mg/l</span></div>
                     <div className="text-xs text-muted">Tahmini bor<VirtualTag /> · aralık {trFmt(Math.max(0, w.boron! - half))}–{trFmt(w.boron! + half)}</div>
+                    </>}
                     <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                      <div><dt className="text-xs text-muted">Jeotermal karışım</dt><dd className="font-semibold">%{trFmt(w.mixing ?? 0, 1)}</dd></div>
+                      <div><dt className="text-xs text-muted">Jeotermal karışım</dt><dd className="font-semibold">{w.suspended ? '—' : `%${trFmt(w.mixing ?? 0, 1)}`}</dd></div>
                       <div><dt className="text-xs text-muted">Debi</dt><dd className="font-semibold">{Math.round(w.flow ?? 0)} m³/sa</dd></div>
                       <div><dt className="text-xs text-muted">Kaynak</dt><dd className="font-semibold">{SOURCE_LABEL[w.source]}</dd></div>
                       <div><dt className="text-xs text-muted">Su seviyesi</dt><dd className="font-semibold">{trFmt(w.level ?? 0, 1)} m</dd></div>
@@ -64,16 +69,16 @@ export default function Wells() {
                       <p role="status" className="mt-3 rounded-xl bg-[#FFF1DF] px-3 py-2 text-xs font-medium text-[#9A5B00]">Tuzlanma şüphesi — bor alarmı değil, numune önerilir</p>
                     )}
                     <div className="mt-3"><PumpBar pct={w.pump} color={w.color} /></div>
-                    <div className="mt-3"><Sparkline wellId={w.id} color={w.color} /></div>
+                    {!w.suspended && <div className="mt-3"><Sparkline wellId={w.id} color={w.color} /></div>}
                     <p className="text-[11px] text-muted">Son 24 saat · kırmızı çizgi: etkin sınır ({fmtLimit(state.limit)} mg/l)</p>
                   </>
                 )}
                 <div className="mt-3 min-h-[26px]">{chip && <ActionChip action={chip.action} applied={chip.applied} />}</div>
                 <p className="mt-3 text-xs text-muted">Son numune: {lab ? `${fmtDate(lab.atMs)} · ${trFmt(lab.lab)} mg/l` : 'henüz yok'}</p>
-                <p className="mt-1 text-[11px] text-muted">Alaşehir {w.realId} ölçümlerinden uyarlanmıştır</p>
+                <p className="mt-1 text-[11px] text-muted">{w.realId ? `Alaşehir ${w.realId} ölçümlerinden uyarlanmıştır` : 'Sizin eklediğiniz kuyu'}</p>
                 <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-                  <Link to={`/kuyular/${w.id}`} className="btn btn-dark">Detay</Link>
-                  <Link to="/ikiz" className="btn">İkizde dene</Link>
+                  <Link to={wellPath(w.id)} className="btn btn-dark">Detay</Link>
+                  <Link to={wellPath(w.id, 'dijital-ikiz')} className="btn">İkizde dene</Link>
                 </div>
               </li>
             );

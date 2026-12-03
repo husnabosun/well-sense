@@ -5,11 +5,11 @@ import KpiCard from '../components/KpiCard';
 import WellBar from '../components/WellBar';
 import OverviewChart from '../components/charts/OverviewChart';
 import ActionBar from '../components/ActionBar';
-import ActionChip from '../components/ActionChip';
-import { SEVERITY_STYLE, TEAM } from '../lib/mockData';
+import AlertSummary from '../components/AlertSummary';
+import { TEAM } from '../lib/mockData';
 import { BASELINE, network, openAlerts, useStore } from '../lib/store';
 import VirtualTag from '../components/VirtualTag';
-import { agoText, recommend } from '../lib/recommend';
+import { recommend } from '../lib/recommend';
 import { fmtLimit, trFmt } from '../lib/twin';
 import InfoTip, { TIPS } from '../components/InfoTip';
 import HowItWorks from '../components/HowItWorks';
@@ -25,6 +25,7 @@ export default function Overview() {
   const wells = state.wells;
   const net = network(wells);
   const open = openAlerts(state);
+  const lastLab = [...state.labResults].sort((a, b) => b.atMs - a.atMs)[0];
   const dOpen = open.length; // the demo starts with no open alerts
   const dB = (net.boron ?? 0) - (BASELINE.boron ?? 0);
   const dM = (net.mixing ?? 0) - (BASELINE.mixing ?? 0);
@@ -33,16 +34,15 @@ export default function Overview() {
       <div className="min-w-0 flex-1">
         <Header
           title="İstasyon Genel Bakış"
-          subtitle={<><span>Kuyuların anlık su kalitesini görür, bekleyen önerileri buradan açıp onaylayabilirsiniz.</span><span className="chip bg-[#FFF1DF] text-[#9A5B00]">Örnek veri</span></>}
         />
         <ActionBar />
         <HowItWorks />
         <div className="space-y-4 p-4 sm:p-6">
           <div className="grid grid-cols-2 gap-3 min-[1100px]:grid-cols-4">
             <KpiCard icon={AlertTriangle} tone="red" value={String(open.length)} label="Açık uyarı" delta={dOpen === 0 ? '0' : (dOpen > 0 ? '+' : '−') + Math.abs(dOpen)} up={dOpen > 0} flat={dOpen === 0} />
-            <KpiCard icon={Droplet} tone="blue" value={net.boron == null ? '—' : trFmt(net.boron)} unit="mg/l" label={<>Şebekeye giden tahmini bor<VirtualTag /></>} delta={Math.abs(dB) < 0.005 ? '0' : sign(dB, 2)} up={dB > 0} flat={Math.abs(dB) < 0.005} />
+            <KpiCard icon={Droplet} tone="blue" value={net.boron == null ? '—' : trFmt(net.boron)} unit="mg/l" label={<>Şebekeye giden tahmini bor<VirtualTag />{wells.some((w) => w.suspended) && <span className="block text-xs text-[#9A5B00]">{wells.filter((w) => w.suspended).map((w) => w.name).join(', ')} hariç (sensör kontrolü bekleniyor)</span>}</>} delta={Math.abs(dB) < 0.005 ? '0' : sign(dB, 2)} up={dB > 0} flat={Math.abs(dB) < 0.005} />
             <KpiCard icon={Thermometer} tone="orange" value={`%${trFmt(net.mixing ?? 0, 1)}`} label={<>Ort. jeotermal karışım<InfoTip text={TIPS.mixing} /></>} delta={Math.abs(dM) < 0.05 ? '0' : `${sign(dM, 1)}`} up={dM > 0} flat={Math.abs(dM) < 0.05} />
-            <KpiCard icon={CheckCircle2} tone="green" value="9 gün" label="Son lab · model uyumu" delta="±0,1" flat />
+            <KpiCard icon={CheckCircle2} tone="green" value={lastLab ? new Date(lastLab.atMs).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'} label="Son laboratuvar numunesinin tarihi" delta={lastLab ? `${wells.find((w) => w.id === lastLab.wellId)?.name}` : '—'} flat />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -53,7 +53,7 @@ export default function Overview() {
                 <p className="text-xs text-muted">mg/l · son 24 saat · üzerine gelin</p>
               </div>
               <ul className="flex gap-4 text-xs text-muted">
-                {wells.slice(0, 3).map((w) => <li key={w.id} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: w.color }} />{w.name}</li>)}
+                {wells.map((w) => <li key={w.id} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: w.color }} />{w.name}</li>)}
               </ul>
             </div>
             <div className="mt-3"><OverviewChart /></div>
@@ -65,17 +65,11 @@ export default function Overview() {
               <span className="chip bg-[#FDECEC] text-[#C62828]">{open.length} açık</span>
             </div>
             <ul className="mt-4 space-y-3">
-              {open.length === 0 && <li className="rounded-2xl bg-bg p-4 text-sm text-muted">Şu an açık uyarı yok. Sensör değerleri bir kuyuda bor riskine işaret ettiğinde uyarı ve öneri burada görünür. Denemek için Dijital ikiz sayfasından bir senaryo başlatın.</li>}
+              {open.length === 0 && <li className="rounded-2xl bg-bg p-4 text-sm text-muted">Açık uyarı yok.</li>}
               {open.map((a) => (
                 <li key={a.id}>
                   <Link to={`/uyarilar?tab=acik&alert=${a.id}`} className="block rounded-2xl bg-bg p-4 hover:bg-gray-200/60">
-                    <div className="flex items-center justify-between">
-                      <span className={`chip ${SEVERITY_STYLE[a.severity]}`}>{a.severity}</span>
-                      <span className="font-mono text-xs text-muted">{a.id}</span>
-                    </div>
-                    <div className="mt-2 text-[15px] font-medium">{wells.find((w) => w.id === a.wellId)?.name} · {a.title}</div>
-                    <div className="mt-2"><ActionChip action={recommend(a, wells, state.ctx).primary.action} /></div>
-                    <div className="mt-2 flex justify-between text-xs text-muted"><span>{agoText(a.startedHoursAgo)}</span><span>{a.owner}</span></div>
+                    <AlertSummary alert={a} wellName={wells.find((w) => w.id === a.wellId)?.name} action={recommend(a, wells, state.ctx).primary.action} />
                   </Link>
                 </li>
               ))}

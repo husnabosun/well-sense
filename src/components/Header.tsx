@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from 'lucide-react';
-import ActionChip from './ActionChip';
+import AlertSummary from './AlertSummary';
 import SampleRequest from './SampleRequest';
 import ModeSelector from './ModeSelector';
 import ScenarioBanner from './ScenarioBanner';
 import { openAlerts, useStore } from '../lib/store';
 import { recommend } from '../lib/recommend';
-import { SEVERITY_STYLE } from '../lib/mockData';
 
 interface Props { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }
 
@@ -40,12 +39,7 @@ function BellMenu() {
               {alerts.slice(0, 5).map((a) => (
                 <li key={a.id}>
                   <Link to={`/uyarilar?tab=acik&alert=${a.id}`} onClick={() => setOpen(false)} className="block rounded-xl bg-bg p-3 hover:bg-gray-200/60">
-                    <div className="flex items-center justify-between">
-                      <span className={`chip ${SEVERITY_STYLE[a.severity]}`}>{a.severity}</span>
-                      <span className="font-mono text-xs text-muted">{a.id}</span>
-                    </div>
-                    <div className="mt-1.5 text-sm font-medium">{state.wells.find((w) => w.id === a.wellId)?.name} · {a.title}</div>
-                    <div className="mt-1.5"><ActionChip action={recommend(a, state.wells, state.ctx).primary.action} /></div>
+                    <AlertSummary alert={a} wellName={state.wells.find((w) => w.id === a.wellId)?.name} action={recommend(a, state.wells, state.ctx).primary.action} />
                   </Link>
                 </li>
               ))}
@@ -62,12 +56,12 @@ export default function Header({ title, subtitle, actions }: Props) {
   const { reset } = useStore();
   return (
     <>
-    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-white px-4 py-4 sm:px-7">
-      <div className="min-w-0">
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-white px-4 py-3 sm:px-6">
+      <div className="min-w-[260px] flex-1">
         <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold leading-tight">{title}</h1>
         {subtitle && <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">{subtitle}</div>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <ModeSelector />
         {actions}
         <SampleRequest />
