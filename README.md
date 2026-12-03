@@ -155,12 +155,12 @@ src/
   pages/        sayfalar
 ```
 
-## Claude API kurulumu
+## LLM API kurulumu
 
 ```bash
 npm i -g vercel
 vercel link
-vercel env add ANTHROPIC_API_KEY   # isteğe bağlı: DEMO_TOKEN
+vercel env add LLM_API_KEY   # isteğe bağlı: DEMO_TOKEN
 vercel dev
 ```
 
