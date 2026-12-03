@@ -3,7 +3,7 @@ import { Download, FileUp, Loader2, Sparkles, Upload } from 'lucide-react';
 import Modal from '../Modal';
 import { effStatus, useStore, type LabRequest } from '../../lib/store';
 import { recommend } from '../../lib/recommend';
-import { analyzeReport, MAX_BYTES, preloadPdf, TOKEN_KEY, ruleSummary, type Analysis, type Ctx } from '../../lib/labReport';
+import { analyzeReport, MAX_BYTES, preloadPdf, TOKEN_KEY, mockSummary, type Analysis, type Ctx } from '../../lib/labReport';
 import { trFmt } from '../../lib/twin';
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -86,7 +86,7 @@ function UploadModal({ onClose, wellId }: { onClose: () => void; wellId: number 
   const target = real ? state.wells.find((w) => w.realId.toUpperCase() === real.toUpperCase()) : undefined;
   const mismatch = target && target.id !== wellId ? target : undefined;
   // keep the summary in step with what the operator corrects (offline summaries are rule-based and instant)
-  const summary = an && an.source === 'offline' && bor != null ? ruleSummary(ctxFor(wellId), { ...an.values, bor, cl: num(f.cl) }) : an?.summary ?? '';
+  const summary = an && an.source === 'offline' && bor != null ? mockSummary(ctxFor(wellId), { ...an.values, bor, cl: num(f.cl) }) : an?.summary ?? '';
 
   return (
     <Modal title="Sonuç yükle" onClose={onClose} wide>
@@ -140,13 +140,13 @@ function UploadModal({ onClose, wellId }: { onClose: () => void; wellId: number 
           {!valid && <p className="text-xs text-[#C62828]">Bor değeri okunamadı veya geçersiz; lütfen elle girin.</p>}
           <section className="rounded-2xl border border-line bg-bg p-4" aria-label="Özet">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="flex items-center gap-1.5 text-sm font-bold"><Sparkles size={15} aria-hidden="true" />{an.source === 'ai' ? 'Yapay zekâ özeti' : 'Otomatik özet (çevrimdışı)'}</h3>
-              <span className="chip bg-[#E8F0FE] text-[#1D4ED8]">{an.source === 'ai' ? 'Claude ile oluşturuldu' : 'Kurallara dayalı'}</span>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold"><Sparkles size={15} aria-hidden="true" />{an.source === 'ai' ? 'Yapay zekâ özeti' : 'AI özeti'}</h3>
+              <span className="chip bg-[#E8F0FE] text-[#1D4ED8]">{an.source === 'ai' ? 'Claude ile oluşturuldu' : 'Örnek'}</span>
               {an.confidence && <span className="chip bg-gray-100 text-gray-600">Güven: {an.confidence}</span>}
             </div>
             <p className="mt-2 text-sm leading-relaxed">{summary}</p>
             <p className="mt-2 text-xs text-muted">Değerleri kaydetmeden önce kontrol edin; son karar operatörde.</p>
-            {an.note && (
+            {an.note?.includes('anahtar') && (
               <p className="mt-1 text-xs text-muted">{an.note}
                 {an.note.includes('anahtar') && (
                   <span className="ml-1 inline-flex items-center gap-1">
@@ -228,7 +228,7 @@ export default function LabPanel({ wellId }: { wellId: number }) {
                         {diff == null ? <span className="text-muted">ilk numune</span> : <span className={`chip ${ok ? 'bg-[#E7F6EC] text-[#15803D]' : 'bg-[#FFF1DF] text-[#9A5B00]'}`}>{diff >= 0 ? '+' : '−'}{trFmt(Math.abs(diff))}</span>}
                         {r.summary && (
                           <details className="mt-1 max-w-xs text-xs">
-                            <summary className="cursor-pointer text-brand">{r.summarySrc === 'ai' ? 'Yapay zekâ özeti' : 'Otomatik özet'}</summary>
+                            <summary className="cursor-pointer text-brand">{r.summarySrc === 'ai' ? 'Yapay zekâ özeti' : 'AI özeti (örnek)'}</summary>
                             <p className="mt-1 leading-relaxed">{r.summary}</p>
                           </details>
                         )}

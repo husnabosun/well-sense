@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { CB, CG, drawdown, trFmt, type TwinEvent } from '../lib/twin';
+import { drawdown, trFmt, type TwinEvent } from '../lib/twin';
+import { mixingOf } from '../lib/mockData';
+import { GEO_END } from '../config/alasehir';
 import { usePrefersReducedMotion } from '../lib/reducedMotion';
 
 // ---------- Geometry (SVG user units) ----------
@@ -70,11 +72,11 @@ function boronColor(b: number): string {
 }
 
 /** q: what the well pumps (0 = stopped); wellB: boron in the well water; cleanQ: clean water blended at the surface. */
-interface Props { q: number; t: number; event: TwinEvent; wellB: number; cleanQ?: number }
+interface Props { q: number; t: number; event: TwinEvent; wellB: number; cleanQ?: number; delivered?: number }
 
-export default function WellCrossSection({ q, t, event, wellB: b, cleanQ = 0 }: Props) {
+export default function WellCrossSection({ q, t, event, wellB: b, cleanQ = 0, delivered }: Props) {
   const reduce = usePrefersReducedMotion();
-  const m = Math.max(0, (b - CB) / (CG - CB));
+  const m = mixingOf(b) / 100;
   const stopped = q <= 0;
   const dd = stopped ? 0 : Math.max(0, drawdown(q));
   const dPx = dd * DRAW_SCALE;
@@ -95,7 +97,7 @@ export default function WellCrossSection({ q, t, event, wellB: b, cleanQ = 0 }: 
     { y: 123, lines: ['Doymamış zon'], color: '#7A6A4F' },
     { y: 213, lines: ['Temiz su akiferi'], color: '#2F6FA3' },
     { y: 291, lines: ['Kil katman'], color: '#6F6150' },
-    { y: 372, lines: ['Jeotermal rezervuar', 'bor ~75 mg/l'], color: '#A5411B' },
+    { y: 372, lines: ['Jeotermal rezervuar', `bor ~${Math.round(GEO_END.boron)} mg/l`], color: '#A5411B' },
   ];
   const mixPct = trFmt(m * 100, 1);
 
@@ -268,9 +270,10 @@ export default function WellCrossSection({ q, t, event, wellB: b, cleanQ = 0 }: 
         </g>
       </svg>
 
-      <div className="mt-3 grid grid-cols-3 gap-3">
+      <div className={`mt-3 grid gap-3 ${delivered == null ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`}>
         <Readout label="Jeotermal karışım" value={`%${mixPct}`} />
         <Readout label="Kuyudaki bor" value={trFmt(b)} unit="mg/l" />
+        {delivered != null && <Readout label="Şebekeye giden bor" value={trFmt(delivered)} unit="mg/l" />}
         <Readout label="Su seviyesi düşümü" value={trFmt(dd, 1)} unit="m" />
       </div>
     </div>

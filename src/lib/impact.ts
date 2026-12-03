@@ -14,13 +14,13 @@ export interface Impact {
   leadH: number | null; // mean simulated hours between the first alert and the moment the limit would have been crossed
   leadN: number;
   compliance: number | null; // % of time the network boron was under the limit
-  labMedian: number | null; // median |tahmin − lab| / lab, in %
+  labError: number | null; // mean |tahmin − lab| / lab, in %
+  labWorst: number | null; // largest of the same errors
   labN: number;
   pending: number; applied: number; rejected: number;
   decided: number;
 }
 
-const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 export function impactOf(s: State, period: Period, now: number): Impact {
   const cutoff = period === 'all' ? -Infinity : now - Number(period) * DAY;
@@ -43,7 +43,7 @@ export function impactOf(s: State, period: Period, now: number): Impact {
   const errs = s.labResults.filter((l) => l.model != null && inP(l.atMs)).map((l) => (Math.abs((l.model as number) - l.lab) / Math.max(l.lab, 0.01)) * 100);
   return {
     prevented, leadH: leads.length ? leads.reduce((a, b) => a + b, 0) / leads.length : null, leadN: leads.length,
-    compliance, labMedian: errs.length ? median(errs) : null, labN: errs.length,
+    compliance, labError: errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : null, labWorst: errs.length ? Math.max(...errs) : null, labN: errs.length,
     pending: s.alerts.filter((a) => effStatus(a, now) === 'acik').length,
     applied: decided.filter((a) => a.status === 'uygulandi').length,
     rejected: decided.filter((a) => a.status === 'reddedildi').length,
@@ -62,7 +62,7 @@ export function summarySentence(i: Impact, period: Period): string {
   parts.push(i.prevented > 0
     ? `${p} ${i.prevented} aşım önlendi${i.leadH != null ? `; uyarılar sınır aşılmadan ortalama ${fmtLead(i.leadH)} önce geldi` : ''}.`
     : `${p} önlenen aşım yok${i.leadH != null ? `; uyarılar sınır aşılmadan ortalama ${fmtLead(i.leadH)} önce geldi` : ''}.`);
-  if (i.labMedian != null) parts.push(`Tahminler laboratuvar sonuçlarından tipik olarak %${Math.round(i.labMedian)} sapıyor.`);
+  if (i.labError != null) parts.push(`Tahminler laboratuvar sonuçlarından ortalama %${Math.round(i.labError)} sapıyor (${i.labN} numune; en büyük sapma %${Math.round(i.labWorst!)}).`);
   return parts.join(' ');
 }
 

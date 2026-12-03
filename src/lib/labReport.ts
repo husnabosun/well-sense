@@ -54,6 +54,16 @@ export function ruleSummary(ctx: Ctx, v: Extracted): string {
   return parts.join(' ');
 }
 
+/** Stand-in for the AI summary while the API is not enabled: built only from the report's values, and labelled "Örnek" in the UI. */
+export function mockSummary(ctx: Ctx, v: Extracted): string {
+  const base = ruleSummary(ctx, v);
+  if (v.bor == null) return base;
+  const next = v.bor >= ctx.limit
+    ? 'Önerilen adım: öneri kartını inceleyin, kararı vermeden önce dijital ikizde sonucu deneyin.'
+    : 'Önerilen adım: kuyuyu izlemeye devam edin ve bu numuneyle kalibrasyonu güncelleyin.';
+  return `${base} ${next}`;
+}
+
 let pdfjsReady: Promise<typeof import('pdfjs-dist')> | null = null;
 /** Loads pdf.js and starts its worker. Called when the Lab page opens, so reading a PDF keeps working if the connection drops later. */
 export function preloadPdf(): Promise<typeof import('pdfjs-dist')> {
@@ -78,7 +88,7 @@ async function pdfText(file: File): Promise<string> {
 
 export async function analyzeOffline(file: File, ctx: Ctx, note?: string): Promise<Analysis> {
   const values = parseReportText(await pdfText(file));
-  return { values, summary: ruleSummary(ctx, values), source: 'offline', note };
+  return { values, summary: mockSummary(ctx, values), source: 'offline', note };
 }
 
 /** Tries the AI function (15 s timeout); on any failure or when offline, reads the PDF locally. */

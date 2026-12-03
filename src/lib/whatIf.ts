@@ -15,8 +15,10 @@ export function wellBoron(base: Base, q: number, t: number, event: TwinEvent): n
     ? floor + (base.boron - floor) * (feq(q) / feq(base.flow))
     : base.boron + (CG - CB) * (feq(q) - feq(base.flow));
   let b = eq + (base.boron - eq) * Math.exp(-t / TAU);
-  if (event === 'spike' && t >= TWIN_SPIKE.at) b += WHATIF_SPIKE * Math.exp(-(t - TWIN_SPIKE.at) / TWIN_SPIKE.tau);
-  if (event === 'slow') b += WHATIF_LEAK_PER_H * t;
+  // upward leakage is driven by drawdown: less pumping, less of it (none when stopped)
+  const draw = q / base.flow;
+  if (event === 'spike' && t >= TWIN_SPIKE.at) b += draw * WHATIF_SPIKE * Math.exp(-(t - TWIN_SPIKE.at) / TWIN_SPIKE.tau);
+  if (event === 'slow') b += draw * WHATIF_LEAK_PER_H * t;
   return b;
 }
 

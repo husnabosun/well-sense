@@ -13,7 +13,7 @@ import { crossing, outcome, wellBoron, type TwinAction } from '../../lib/whatIf'
 const OVERPUMP_Q = 65;
 type Scenario = 'yok' | 'sizinti' | 'ani' | 'cekim' | 'tuz' | 'sensor';
 const SCENARIOS: { key: Scenario; label: string; event: TwinEvent; text: string }[] = [
-  { key: 'yok', label: 'Sorun yok', event: 'none', text: 'Kuyunun şu anki durumu.' },
+  { key: 'yok', label: 'Mevcut durum', event: 'none', text: 'Kuyunun şu anki durumu.' },
   { key: 'sizinti', label: 'Jeotermal sızıntı', event: 'slow', text: 'Borlu sıcak su kuyuya yavaşça karışır.' },
   { key: 'ani', label: 'Ani karışım', event: 'spike', text: '6. saatte borlu su birden karışır.' },
   { key: 'cekim', label: 'Aşırı çekim', event: 'none', text: 'Pompa fazla çeker, alttaki borlu su yükselir.' },
@@ -49,6 +49,7 @@ export default function TwinPanel({ wellId }: { wellId: number }) {
   const keep = outcome('devam', base, q, sc.event, limit);
   const done = outcome(action, base, q, sc.event, limit);
   const value = done.boron(t);
+  const shownQ = action === 'azalt' ? done.pumpQ : q;
   const over = value >= limit;
   const cross = crossing(done.boron, limit);
   const when = cross == null ? '' : done.boron(0) >= limit ? ` ~${Math.round(cross)} saatte sınırın altına iniyor.` : ` ~${Math.round(cross)}. saatte sınır aşılıyor.`;
@@ -86,8 +87,8 @@ export default function TwinPanel({ wellId }: { wellId: number }) {
 
           <section className="card p-4" aria-label="Ayarlar">
             <label className="block text-sm font-medium">
-              <span className="flex items-baseline justify-between">Kuyu debisi <span><b className="text-lg">{q}</b> <span className="text-xs text-muted">m³/sa</span></span></span>
-              <input type="range" min={Math.min(Q_MIN, nowQ)} max={Math.max(Q_MAX, nowQ)} step={1} value={q} onChange={(e) => setQ(+e.target.value)} className="h-9 w-full" aria-valuetext={`${q} metreküp/saat`} />
+              <span className="flex items-baseline justify-between">Kuyu debisi <span><b className="text-lg">{shownQ}</b> <span className="text-xs text-muted">m³/sa</span></span></span>
+              <input type="range" min={Math.min(Q_MIN, nowQ)} max={Math.max(Q_MAX, nowQ)} step={1} value={shownQ} onChange={(e) => { setQ(+e.target.value); if (action === 'azalt') setAction('devam'); }} className="h-9 w-full" aria-valuetext={`${shownQ} metreküp/saat`} />
             </label>
             <label className="block text-sm font-medium">
               <span className="flex items-baseline justify-between">Zaman <span><b className="text-lg">+{t}</b> <span className="text-xs text-muted">sa</span></span></span>
@@ -101,12 +102,13 @@ export default function TwinPanel({ wellId }: { wellId: number }) {
           <p role="status" data-testid="tw-result" className={`rounded-2xl px-4 py-3 text-sm font-medium ${over ? 'bg-[#FDECEC] text-[#C62828]' : 'bg-[#E7F6EC] text-[#15803D]'}`}>
             <b className="block text-base">+{t} saatte {action === 'karistir' ? 'karışımda' : action === 'durdur' ? 'kuyuda kalan suda' : 'bu kuyunun suyunda'} bor {trFmt(value)} mg/l · sınırın {over ? 'üstünde' : 'altında'} ({fmtLimit(limit)})</b>
             {scenario === 'tuz' || scenario === 'sensor' ? 'Bu olay boru değiştirmez. ' : ''}{water}{when}
+            {action === 'durdur' && <span className="mt-1 block">Kuyu durduğunda bu sudan şebekeye su gitmez.</span>}
             <span className="mt-1 block text-xs font-normal">Yalnızca bu kuyu; şebeke geneli için öneri kartındaki “Ne olur?” bölümüne bakın.</span>
           </p>
           <section className="card p-5" aria-labelledby="tw-sec">
             <h2 id="tw-sec" className="text-xl font-bold">Kuyu kesiti · +{t} sa</h2>
             <div className="mx-auto mt-2 max-w-[520px]">
-              <WellCrossSection q={done.pumpQ} t={t} event={sc.event} wellB={action === 'karistir' ? wellBoron(base, done.pumpQ, t, sc.event) : value} cleanQ={done.cleanQ} />
+              <WellCrossSection q={done.pumpQ} t={t} event={sc.event} wellB={action === 'karistir' ? wellBoron(base, done.pumpQ, t, sc.event) : value} cleanQ={done.cleanQ} delivered={action === 'karistir' ? value : undefined} />
             </div>
           </section>
           <section className="card p-4" aria-labelledby="tw-fc">

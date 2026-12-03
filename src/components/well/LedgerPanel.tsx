@@ -123,7 +123,7 @@ export default function LedgerPanel({ wellId }: { wellId: number }) {
                       ) : <p className="mt-2 text-sm text-muted">Bu geçmiş kayıt için o anın sensör görüntüsü saklanmamış.</p>}
                       {r.detail && (
                         <div className="mt-3 rounded-xl bg-white p-3 text-sm">
-                          <div className="text-xs font-semibold">{r.detailSrc === 'ai' ? 'Yapay zekâ özeti · Claude ile oluşturuldu' : 'Otomatik özet (çevrimdışı)'}</div>
+                          <div className="text-xs font-semibold">{r.detailSrc === 'ai' ? 'Yapay zekâ özeti · Claude ile oluşturuldu' : 'AI özeti (örnek)'}</div>
                           <p className="mt-1 leading-relaxed">{r.detail}</p>
                         </div>
                       )}

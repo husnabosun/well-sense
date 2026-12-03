@@ -162,7 +162,7 @@ describe('Etki özeti (computed from the store)', () => {
     const i = impactOf(initialState(T0), 'all', T0 + 1000);
     expect(i.compliance).toBe(100); // network 1,89 mg/l is under WHO 2,4
     expect(i.labN).toBe(3); // Kuyu 1-3 have a second real sample to compare with; Kuyu 4 only one
-    expect(i.labMedian).toBeGreaterThan(0);
+    expect(i.labError).toBeGreaterThan(0);
     const irr = run(initialState(T0), { type: 'setMode', mode: { kind: 'sulama', option: 'zeytin' }, now: T0 + 1000 });
     expect(impactOf(irr, 'all', T0 + 11_000).compliance).toBeLessThan(100); // 1,89 > 1,0
   });

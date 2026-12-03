@@ -4,25 +4,30 @@ import { ShieldCheck, Timer, Gauge, FlaskConical, ListChecks, type LucideIcon } 
 import Header from '../components/Header';
 import Modal from '../components/Modal';
 import { useStore } from '../lib/store';
-import { fmtLead, impactOf, PERIODS, summarySentence, PAST_COMPLIANCE, type Period } from '../lib/impact';
+import { fmtLead, impactOf, PERIODS, summarySentence, PAST_COMPLIANCE, type Impact, type Period } from '../lib/impact';
 import { trFmt } from '../lib/twin';
 import metrics from '../../data/metrics.json';
 
-function Stat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: ReactNode; tone: string }) {
+function Stat({ icon: Icon, label, value, tone, badge }: { icon: LucideIcon; label: string; value: ReactNode; tone: string; badge?: ReactNode }) {
   return (
     <div className="card p-4">
       <div className="flex items-center gap-2 text-sm text-muted"><span className={`flex h-8 w-8 items-center justify-center rounded-xl ${tone}`}><Icon size={16} aria-hidden="true" /></span>{label}</div>
+      {badge && <div className="mt-2 flex">{badge}</div>}
       <div className="mt-2 text-[26px] font-bold leading-none">{value}</div>
     </div>
   );
 }
+
+// lab figures always cover every charted sample, whatever the period
+const labStats = ({ labError, labWorst, labN }: Impact) => ({ labError, labWorst, labN });
+const DEMO = <span className="chip ml-auto shrink-0 bg-[#FFF1DF] text-[#9A5B00]">Demo senaryosu</span>;
 
 export default function Model() {
   const { state } = useStore();
   const [period, setPeriod] = useState<Period>('all');
   const [about, setAbout] = useState(false);
   const now = state.now;
-  const imp = { ...impactOf(state, period, now), compliance: PAST_COMPLIANCE[period], labMedian: impactOf(state, 'all', now).labMedian };
+  const imp = { ...impactOf(state, period, now), compliance: PAST_COMPLIANCE[period], ...labStats(impactOf(state, 'all', now)) };
   const labs = state.labResults.filter((l) => l.model != null);
   const wellsWithLab = state.baseWells.filter((w) => labs.some((l) => l.wellId === w.id));
   const top = Math.ceil(Math.max(2, ...labs.flatMap((l) => [l.lab, l.model ?? 0])) * 2) / 2;
@@ -48,10 +53,14 @@ export default function Model() {
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <div className="grid grid-cols-2 content-start gap-3">
-            <Stat icon={ShieldCheck} tone="bg-[#E7F6EC] text-[#16A34A]" label="Önlenen aşım" value={imp.prevented} />
-            <Stat icon={Timer} tone="bg-[#FFF1DF] text-[#F59E0B]" label="Ortalama erken uyarı" value={imp.leadH == null ? '—' : fmtLead(imp.leadH)} />
-            <Stat icon={Gauge} tone="bg-[#E8F0FE] text-[#2563EB]" label="Sınır üstü su gitmeyen süre" value={pct(imp.compliance, 1)} />
-            <Stat icon={FlaskConical} tone="bg-[#E8F0FE] text-[#2563EB]" label="Tahmin–laboratuvar uyumu" value={imp.labMedian == null ? '—' : `%${trFmt(imp.labMedian, 0)} sapma`} />
+            <Stat icon={ShieldCheck} tone="bg-[#E7F6EC] text-[#16A34A]" badge={DEMO} label="Önlenen aşım" value={imp.prevented} />
+            <Stat icon={Timer} tone="bg-[#FFF1DF] text-[#F59E0B]" badge={DEMO} label="Ortalama erken uyarı" value={imp.leadH == null ? '—' : fmtLead(imp.leadH)} />
+            <Stat icon={Gauge} tone="bg-[#E8F0FE] text-[#2563EB]" badge={DEMO} label="Sınır üstü su gitmeyen süre" value={pct(imp.compliance, 1)} />
+            <Stat icon={FlaskConical} tone="bg-[#E8F0FE] text-[#2563EB]" label="Tahmin–laboratuvar uyumu" value={imp.labError == null ? '—' : `%${trFmt(imp.labError, 0)} ort. sapma`} />
+            <div className="card col-span-2 bg-[#E7F6EC] p-4">
+              <div className="text-sm font-semibold">Alaşehir ön testi (gerçek veri)</div>
+              <p className="mt-1 text-lg font-bold leading-snug">5/5 aşım yakalandı · 9 temiz ölçümde 1 yanlış alarm</p>
+            </div>
             <div className="card col-span-2 p-4">
               <div className="flex items-center gap-2 text-sm text-muted"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gray-100 text-gray-600"><ListChecks size={16} aria-hidden="true" /></span>Öneriler</div>
               <dl className="mt-2 grid grid-cols-3 gap-3 text-center">
