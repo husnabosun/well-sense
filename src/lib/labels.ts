@@ -1,3 +1,4 @@
+import { SOURCE_LABEL } from '../config/constants';
 // Plain-Turkish wording for alerts and decisions, used on every page.
 import type { Severity } from './mockData';
 import { agoText } from './recommend';
@@ -42,4 +43,11 @@ export function decisionStatus(d: DecisionRec, now: number): { status: string; t
     case 'alternatif': return { status: 'Onaylandı', text: `${d.by} alternatif eylemi onayladı · ${t}` };
     default: return { status: 'Onaylandı', text: `${d.by} onayladı · ${t}` };
   }
+}
+
+/** "Kaynak" text. 'natural' only means no new change; a well can still be persistently high or salty. */
+export function sourceText(w: { source: keyof typeof SOURCE_LABEL; band: string; conductivity: number | null; temperature: number | null }): string {
+  if (w.source !== 'natural') return SOURCE_LABEL[w.source];
+  if ((w.conductivity ?? 0) > 3000 && (w.temperature ?? 0) < 30) return 'Tuzlanma (süregelen)';
+  return w.band === 'normal' ? SOURCE_LABEL.natural : 'Süregelen yüksek bor';
 }

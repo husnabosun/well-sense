@@ -62,12 +62,12 @@ function WellsMenu({ item }: { item: Item }) {
     <div className="col-span-2">
       <div className="flex items-center gap-1">
         <div className="flex-1"><NavItem it={{ ...item, badge: state.wells.length }} /></div>
-        <button type="button" aria-label="Kuyu listesini aç/kapat" aria-expanded={open} onClick={() => setToggled(!open)} className="flex h-11 w-9 items-center justify-center rounded-xl hover:bg-gray-100">
+        <button type="button" aria-label="Kuyu listesini aç/kapat" aria-expanded={open} onClick={() => setToggled(!open)} className="hidden h-11 w-9 items-center lg:flex justify-center rounded-xl hover:bg-gray-100">
           <ChevronDown size={16} className={open ? 'rotate-180' : ''} aria-hidden="true" />
         </button>
       </div>
       {open && (
-        <ul className="ml-5 mt-1 max-h-64 space-y-0.5 overflow-y-auto border-l border-line pl-2">
+        <ul className="ml-5 mt-1 hidden max-h-64 lg:block space-y-0.5 overflow-y-auto border-l border-line pl-2">
           {state.wells.map((w) => {
             const on = pathname === wellPath(w.id) || pathname.startsWith(`${wellPath(w.id)}/`);
             return (

@@ -4,7 +4,7 @@ import { ShieldCheck, Timer, Gauge, FlaskConical, ListChecks, type LucideIcon } 
 import Header from '../components/Header';
 import Modal from '../components/Modal';
 import { useStore } from '../lib/store';
-import { fmtLead, impactOf, PERIODS, summarySentence, withPast, type Period } from '../lib/impact';
+import { fmtLead, impactOf, PERIODS, summarySentence, PAST_COMPLIANCE, type Period } from '../lib/impact';
 import { trFmt } from '../lib/twin';
 import metrics from '../../data/metrics.json';
 
@@ -22,8 +22,7 @@ export default function Model() {
   const [period, setPeriod] = useState<Period>('all');
   const [about, setAbout] = useState(false);
   const now = state.now;
-  // past operations are mock; lab agreement always uses every real sample, whatever the period
-  const imp = { ...withPast(impactOf(state, period, now), period), labMedian: impactOf(state, 'all', now).labMedian };
+  const imp = { ...impactOf(state, period, now), compliance: PAST_COMPLIANCE[period], labMedian: impactOf(state, 'all', now).labMedian };
   const labs = state.labResults.filter((l) => l.model != null);
   const wellsWithLab = state.baseWells.filter((w) => labs.some((l) => l.wellId === w.id));
   const top = Math.ceil(Math.max(2, ...labs.flatMap((l) => [l.lab, l.model ?? 0])) * 2) / 2;

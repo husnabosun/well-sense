@@ -26,7 +26,7 @@ function currentStep(d: DecisionRec | undefined, open: boolean, now: number, wo?
 
 function Stepper({ step, stopped }: { step: number; stopped: boolean }) {
   return (
-    <ol className="flex items-center gap-2 whitespace-nowrap text-xs font-medium" aria-label="Süreç adımları">
+    <ol className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs font-medium" aria-label="Süreç adımları">
       {STEPS.map((label, i) => {
         const n = i + 1;
         const done = !stopped ? n < step : n === 1;
@@ -136,7 +136,7 @@ export default function ActionCard({ alert }: { alert: AlertItem }) {
   const howLine = !sendsPumps ? 'Pompa komutu gönderilmez.' : shown.manual ? 'Saha ekibi vanaları elle ayarlar.' : shown.detail;
 
   return (
-    <section className="card p-5" aria-label={`Öneri ${alert.id}`}>
+    <section className="card min-w-0 p-5" aria-label={`Öneri ${alert.id}`}>
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-bold">
           <Link to={wellPath(alert.wellId)} className="hover:underline">{wellName}</Link> — {alertTitle(alert.title)}
@@ -159,6 +159,12 @@ export default function ActionCard({ alert }: { alert: AlertItem }) {
         <Column title="Neden?" badge={AI_STAR}><p>{rec.reason}</p></Column>
         <Column title="Ne olur?"><WhatHappens option={shown} wellName={wellName} /></Column>
       </div>
+
+      {open && sendsPumps && shown.after.boron != null && shown.after.boron >= state.limit && (
+        <p role="alert" className="mt-3 rounded-xl bg-[#FFF1DF] px-3 py-2 text-sm font-medium text-[#9A5B00]">
+          Bu eylem tek başına yetmiyor: şebeke boru {trFmt(shown.after.boron)} mg/l ile sınırın ({fmtLimit(state.limit)}) üstünde kalır. Diğer kuyuların uyarılarına da bakın ve numune isteyin.
+        </p>
+      )}
 
       <button type="button" className="mt-2 flex items-center gap-1 text-sm font-medium text-brand" aria-expanded={details} onClick={() => setDetails((v) => !v)}>
         {details ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}{details ? 'Detayları gizle' : 'Detayları göster'}

@@ -148,15 +148,15 @@ describe('Etki özeti (computed from the store)', () => {
     const t = T0 + 15_000;
     let s = k1(initialState(T0));
     const before = impactOf(s, 'all', t);
-    expect(before.prevented).toBe(0);
+    expect(before.prevented).toBe(5); // seeded history
     const al = openAlerts(view(s, t), t).find((a) => a.wellId === 1)!;
     expect(al.leadH).toBeGreaterThanOrEqual(0);
     s = advance(reducer(s, { type: 'apply', alertId: al.id, which: 'primary', now: t }), t, VERIFY_SIM_MS + 2000);
     const after = impactOf(s, 'all', t + VERIFY_SIM_MS + 2000);
-    expect(after.prevented).toBe(1);
+    expect(after.prevented).toBe(before.prevented + 1);
     expect(after.leadH).not.toBeNull();
     expect(after.applied).toBeGreaterThan(before.applied);
-    expect(summarySentence(after, '30')).toMatch(/^Son 30 günde 1 aşım önlendi/);
+    expect(summarySentence(after, '30')).toMatch(/^Son 30 günde \d+ aşım önlendi/);
   });
   it('compliance and lab agreement come from the log and the lab samples', () => {
     const i = impactOf(initialState(T0), 'all', T0 + 1000);

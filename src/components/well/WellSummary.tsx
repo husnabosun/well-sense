@@ -5,7 +5,7 @@ import ActionModal from '../ActionModal';
 import InfoTip, { TIPS } from '../InfoTip';
 import PumpBar from '../PumpBar';
 import WellChart from '../charts/WellChart';
-import { SOURCE_LABEL } from '../../config/constants';
+import { sourceText } from '../../lib/labels';
 import { SUSPENDED_TEXT } from '../../lib/labels';
 import { alertForWell, effStatus, useStore } from '../../lib/store';
 import { recommend } from '../../lib/recommend';
@@ -71,7 +71,7 @@ export default function WellSummary({ wellId }: { wellId: number }) {
         </section>
         <section className="card p-4 text-sm" aria-label="Sistemin yorumu">
           <h2 className="text-base font-bold">Sistemin yorumu</h2>
-          <p className="mt-2"><span className="text-muted">Kaynak<InfoTip text={TIPS.source} />:</span> <b>{SOURCE_LABEL[well.source]}</b></p>
+          <p className="mt-2"><span className="text-muted">Kaynak<InfoTip text={TIPS.source} />:</span> <b>{sourceText(well)}</b></p>
           {well.source === 'salinity' && <p className="mt-1 text-[#9A5B00]">Bor alarmı değil; numune önerilir.</p>}
           <p className="mt-1"><span className="text-muted">Jeotermal karışım<InfoTip text={TIPS.mixing} />:</span> <b>{well.suspended ? '—' : `%${trFmt(well.mixing!, 1)}`}</b></p>
           <p className="mt-1"><span className="text-muted">Sensörler:</span> <b className={well.sensorFault ? 'text-[#C62828]' : 'text-[#15803D]'}>{well.sensorFault ? 'İletkenlik tutarsız' : 'Tutarlı'}</b></p>

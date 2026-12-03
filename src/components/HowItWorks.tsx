@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 
 const STEPS = [
-  'Ucuz sensörler ölçer',
+  'Saha sensörleri ölçer',
   'WellSense boru tahmin eder ve kaynağını ayırır',
   'Operatöre ne yapacağını söyler; onaylanırsa pompalar uygular',
 ];

@@ -5,13 +5,12 @@ import ActionChip from '../components/ActionChip';
 import Sparkline from '../components/Sparkline';
 import PumpBar from '../components/PumpBar';
 import VirtualTag from '../components/VirtualTag';
-import { SOURCE_LABEL } from '../config/constants';
 import { STATUS_LABEL, STATUS_STYLE } from '../lib/mockData';
 import { liveSeries } from '../lib/sim';
 import { useStore, wellChip } from '../lib/store';
 import { runningCount } from '../lib/recommend';
 import { fmtLimit, trFmt } from '../lib/twin';
-import { SUSPENDED_TEXT } from '../lib/labels';
+import { sourceText, SUSPENDED_TEXT } from '../lib/labels';
 import { wellPath } from '../lib/routes';
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
@@ -62,7 +61,7 @@ export default function Wells() {
                     <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
                       <div><dt className="text-xs text-muted">Jeotermal karışım</dt><dd className="font-semibold">{w.suspended ? '—' : `%${trFmt(w.mixing ?? 0, 1)}`}</dd></div>
                       <div><dt className="text-xs text-muted">Debi</dt><dd className="font-semibold">{Math.round(w.flow ?? 0)} m³/sa</dd></div>
-                      <div><dt className="text-xs text-muted">Kaynak</dt><dd className="font-semibold">{SOURCE_LABEL[w.source]}</dd></div>
+                      <div><dt className="text-xs text-muted">Kaynak</dt><dd className="font-semibold">{sourceText(w)}</dd></div>
                       <div><dt className="text-xs text-muted">Su seviyesi</dt><dd className="font-semibold">{trFmt(w.level ?? 0, 1)} m</dd></div>
                     </dl>
                     {w.source === 'salinity' && (

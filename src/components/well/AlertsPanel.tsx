@@ -57,7 +57,7 @@ export default function AlertsPanel({ wellId }: { wellId?: number }) {
       {!selected ? (
         <div className="card p-6 text-sm text-muted">Bu görünümde uyarı yok.</div>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)]">
           <ul className="space-y-2" aria-label="Uyarı listesi">
             {list.length === 0 && <li className="rounded-2xl bg-white/70 p-4 text-sm text-muted">Bu sekmede başka uyarı yok.</li>}
             {list.map((a) => (

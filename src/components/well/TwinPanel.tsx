@@ -99,8 +99,9 @@ export default function TwinPanel({ wellId }: { wellId: number }) {
 
         <div className="min-w-0 space-y-4">
           <p role="status" data-testid="tw-result" className={`rounded-2xl px-4 py-3 text-sm font-medium ${over ? 'bg-[#FDECEC] text-[#C62828]' : 'bg-[#E7F6EC] text-[#15803D]'}`}>
-            <b className="block text-base">+{t} saatte bor {trFmt(value)} mg/l · sınırın {over ? 'üstünde' : 'altında'} ({fmtLimit(limit)})</b>
+            <b className="block text-base">+{t} saatte {action === 'karistir' ? 'karışımda' : action === 'durdur' ? 'kuyuda kalan suda' : 'bu kuyunun suyunda'} bor {trFmt(value)} mg/l · sınırın {over ? 'üstünde' : 'altında'} ({fmtLimit(limit)})</b>
             {scenario === 'tuz' || scenario === 'sensor' ? 'Bu olay boru değiştirmez. ' : ''}{water}{when}
+            <span className="mt-1 block text-xs font-normal">Yalnızca bu kuyu; şebeke geneli için öneri kartındaki “Ne olur?” bölümüne bakın.</span>
           </p>
           <section className="card p-5" aria-labelledby="tw-sec">
             <h2 id="tw-sec" className="text-xl font-bold">Kuyu kesiti · +{t} sa</h2>

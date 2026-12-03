@@ -101,6 +101,16 @@ function seedHistory(now: number): { alerts: AlertItem[]; ledger: LedgerEntry[];
     past('UYR-0135', 'K-H5', 4, 'salinity', 'tuzlanma şüphesi (bor alarmı değil)', 'onay', 'numune', 'Numune al: Kuyu 4', 3 * 24),
     past('UYR-0134', 'K-H6', 4, 'sensor_fault', 'iletkenlik sensörü şüpheli', 'red', 'sensor', 'Sensörü kontrol et: Kuyu 4', 8 * 24, 'Saha durumu farklı'),
   );
+  // older prevented exceedances: real records, so "Etki özeti" and the alert tabs always count the same things
+  const prevented = (id: string, wellId: number, daysAgo: number, leadH: number): AlertItem => {
+    const a = past(id, `K-${id}`, wellId, 'geothermal', 'bor sınırı aşıldı', 'onay', 'durdur', `Durdur: Kuyu ${wellId}`, daysAgo * 24);
+    return { ...a, severity: 'YÜKSEK', leadH, decision: { ...a.decision!, verification: { atMs: now - daysAgo * 24 * HOUR, boron: 0.6, ok: true, limit: 2.4 } } };
+  };
+  const older = [prevented('UYR-0128', 3, 11, 2.1), prevented('UYR-0121', 2, 23, 1.7), prevented('UYR-0112', 3, 41, 0.9), prevented('UYR-0104', 2, 68, 2.6)];
+  alerts.push(...older);
+  const first = alerts.find((a) => a.id === 'UYR-0139')!;
+  first.leadH = 1.4;
+  first.decision!.verification = { atMs: first.decision!.atMs, boron: 0.9, ok: true, limit: 2.4 };
   const R = (id: string, hoursAgo: number, type: LedgerType, wellId: number | undefined, text: string, who: string, alertId?: string): LedgerEntry =>
     ({ id, atMs: now - hoursAgo * HOUR, type, wellId, text, who, alertId, snap: null });
   const ledger: LedgerEntry[] = [
@@ -127,6 +137,7 @@ function seedHistory(now: number): { alerts: AlertItem[]; ledger: LedgerEntry[];
     id: `S-${l.id}`, atMs: l.atMs, type: 'Lab sonucu', wellId: l.wellId, who: OPERATOR, snap: null,
     text: labText(l.lab, l.model),
   }));
+  older.forEach((a) => ledger.push(R(`S-${a.id}`, (now - a.decision!.atMs) / HOUR, 'Karar', a.wellId, `Operatör onayladı: ${a.decision!.label}`, OPERATOR, a.id)));
   ledger.sort((a, b) => b.atMs - a.atMs);
   labs.sort((a, b) => b.atMs - a.atMs);
   return { alerts, ledger, labResults: labs };
@@ -147,7 +158,7 @@ export function initialState(now = Date.now()): State {
     activity: [
       { id: 'a1', icon: 'check', tone: 'green', title: 'Model yeniden ayarlandı', when: 'Dün 18:20' },
       { id: 'a2', icon: 'drop', tone: 'orange', title: 'Kuyu 2 izlemeye alındı', when: 'Dün 09:10' },
-      { id: 'a3', icon: 'flask', tone: 'blue', title: 'Lab sonucu · Kuyu 1', when: '9 gün önce' },
+      { id: 'a3', icon: 'flask', tone: 'blue', title: 'Numune istendi · Kuyu 3', when: 'Bugün 08:45' },
       { id: 'a4', icon: 'wrench', tone: 'gray', title: 'Kuyu 4 vanası elle çalıştırılıyor', when: '2 gün önce' },
     ],
     events: [], mode: defaultMode(), firstAlert: {}, netLog: [],
@@ -238,7 +249,8 @@ function desiredAlerts(s: State, live: LiveWell[]): Desired[] {
 function syncAlerts(s: State, now: number): State {
   const want = desiredAlerts(s, liveAt(s, now));
   const wantKeys = new Set(want.map((d) => d.key));
-  let alerts = s.alerts.filter((a) => !(a.auto && a.status === 'acik' && !wantKeys.has(a.key ?? '')));
+  const dropped = s.alerts.filter((a) => a.auto && a.status === 'acik' && !wantKeys.has(a.key ?? ''));
+  let alerts = s.alerts.filter((a) => !dropped.includes(a));
   let seq = s.seq;
   let firstAlert = s.firstAlert ?? {};
   const created: { row: RowIn }[] = [];
@@ -246,6 +258,11 @@ function syncAlerts(s: State, now: number): State {
     const existing = alerts.find((a) => a.key === d.key);
     if (existing) {
       if (existing.status === 'acik' && existing.severity !== d.severity) alerts = alerts.map((a) => (a === existing ? { ...a, severity: d.severity } : a));
+      continue;
+    }
+    const same = dropped.find((a) => a.wellId === d.wellId && a.title === d.title && a.source === d.source);
+    if (same) {
+      alerts = [{ ...same, key: d.key, severity: d.severity }, ...alerts];
       continue;
     }
     seq += 1;
