@@ -10,5 +10,6 @@
 | `turkiye_dogrulama.ipynb` | Türkiye'de sınama ve kuyu bazlı kalibrasyon → `kalibrasyon.json`, `figures/` | |
 | `kalibrasyon.json` | Kalibrasyon katsayısı ve test sonuçları | uygulama (açılış sayfası) |
 | `scripts/` | Veri indirme ve örnek PDF üretme betikleri | |
+| `requirements.txt` | Defterler için Python paketleri (`pip install -r data/requirements.txt`) | |
 
 Defterler dosyaları bu klasöre göre okur; dosyaları taşımayın.
